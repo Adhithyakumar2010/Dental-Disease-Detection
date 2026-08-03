@@ -3,18 +3,12 @@ backend/venv/
 backend/__pycache__/
 *.pyc
 
-# Database
+# Django
 backend/db.sqlite3
+backend/media/
 
 # React
 frontend/node_modules/
 
-# Environment
+# Environment files
 .env
-
-# VS Code
-.vscode/
-
-# OS
-.DS_Store
-Thumbs.db
