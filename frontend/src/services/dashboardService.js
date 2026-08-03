@@ -1,3 +1,9 @@
-const dashboardService = {};
+import { request } from "./api";
 
-export default dashboardService;
+export const getDashboardStats = async () => {
+    return await request("/dashboard/");
+};
+
+export default {
+    getDashboardStats,
+};

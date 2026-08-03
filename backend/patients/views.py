@@ -1,11 +1,7 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import viewsets
+from .models import Patient
+from .serializers import PatientSerializer
 
-class PatientListAPIView(APIView):
-    def get(self, request):
-        return Response({
-            "message": "Patients API placeholder",
-            "status": "success",
-            "data": []
-        }, status=status.HTTP_200_OK)
+class PatientViewSet(viewsets.ModelViewSet):
+    queryset = Patient.objects.all().order_by('-created_at')
+    serializer_class = PatientSerializer

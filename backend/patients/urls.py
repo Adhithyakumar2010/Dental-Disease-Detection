@@ -1,6 +1,7 @@
-from django.urls import path
-from .views import PatientListAPIView
+from rest_framework.routers import DefaultRouter
+from .views import PatientViewSet
 
-urlpatterns = [
-    path('', PatientListAPIView.as_view(), name='patient-list'),
-]
+router = DefaultRouter()
+router.register(r'', PatientViewSet, basename='patient')
+
+urlpatterns = router.urls

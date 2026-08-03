@@ -1,6 +1,7 @@
-from django.urls import path
-from .views import ReportAPIView
+from rest_framework.routers import DefaultRouter
+from .views import ReportViewSet
 
-urlpatterns = [
-    path('', ReportAPIView.as_view(), name='report-list'),
-]
+router = DefaultRouter()
+router.register(r'', ReportViewSet, basename='report')
+
+urlpatterns = router.urls

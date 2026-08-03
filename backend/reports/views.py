@@ -1,11 +1,7 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
+from rest_framework import viewsets
+from .models import Report
+from .serializers import ReportSerializer
 
-class ReportAPIView(APIView):
-    def get(self, request):
-        return Response({
-            "message": "Reports API placeholder",
-            "status": "success",
-            "data": []
-        }, status=status.HTTP_200_OK)
+class ReportViewSet(viewsets.ModelViewSet):
+    queryset = Report.objects.all().order_by('-generated_at')
+    serializer_class = ReportSerializer

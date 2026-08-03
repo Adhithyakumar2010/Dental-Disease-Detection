@@ -2,10 +2,12 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from predictions.views import PredictAPIView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/patients/', include('patients.urls')),
+    path('api/predict/', PredictAPIView.as_view(), name='direct-predict'),
     path('api/predictions/', include('predictions.urls')),
     path('api/reports/', include('reports.urls')),
     path('api/dashboard/', include('dashboard.urls')),
