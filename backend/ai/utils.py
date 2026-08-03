@@ -1,12 +1,5 @@
 import os
-
-DISEASE_CLASSES = [
-    "Caries",
-    "Gingivitis",
-    "Periodontitis",
-    "Tooth Discoloration",
-    "Normal"
-]
+from .labels import CLASS_NAMES
 
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 

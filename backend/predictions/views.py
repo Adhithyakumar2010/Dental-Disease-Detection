@@ -5,7 +5,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from .models import Prediction
 from .serializers import PredictionSerializer
 from patients.models import Patient
-from ai.predict import predict_dental_disease
+from ai.predict import predict_image
 
 class PredictionViewSet(viewsets.ModelViewSet):
     queryset = Prediction.objects.all().order_by('-prediction_date')
@@ -20,7 +20,7 @@ class PredictAPIView(APIView):
 
         if not image_file:
             return Response(
-                {"error": "No image file provided in field 'image'."},
+                {"error": "Missing image file. Please upload an image in the 'image' field."},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -34,32 +34,45 @@ class PredictAPIView(APIView):
             except Exception:
                 patient = None
 
+            if not patient:
+                return Response(
+                    {"error": f"Patient with ID '{patient_identifier}' not found."},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+        else:
+            # Fallback to first patient if no specific patient specified
+            patient = Patient.objects.first()
+
         try:
-            inference_result = predict_dental_disease(image_file)
+            inference_result = predict_image(image_file)
         except ValueError as ve:
             return Response({"error": str(ve)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
-            return Response({"error": f"Prediction failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({"error": f"AI prediction failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        # Save to database if patient found or fallback patient exists
+        # Save Prediction model record in PostgreSQL
         prediction_record = None
-        target_patient = patient or Patient.objects.first()
-        if target_patient:
+        max_prob_val = round(inference_result["confidence"] / 100.0, 4)
+
+        if patient:
             prediction_record = Prediction.objects.create(
-                patient=target_patient,
+                patient=patient,
                 uploaded_image=image_file,
                 predicted_disease=inference_result["predicted_disease"],
-                confidence=inference_result["confidence"] / 100.0,
-                probability=inference_result["probabilities"]
+                confidence=inference_result["confidence"],
+                probability=max_prob_val
             )
 
         response_data = {
+            "patient": patient.patient_id if patient else "N/A",
             "predicted_disease": inference_result["predicted_disease"],
             "confidence": inference_result["confidence"],
-            "probabilities": inference_result["probabilities"],
+            "probability": inference_result["probabilities"],
         }
         if prediction_record:
             response_data["prediction_id"] = prediction_record.id
+            if prediction_record.uploaded_image:
+                response_data["uploaded_image"] = request.build_absolute_uri(prediction_record.uploaded_image.url)
 
         return Response(
             response_data,

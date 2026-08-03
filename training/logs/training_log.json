@@ -1,0 +1,53 @@
+{
+    "best_val_acc": 42.857142857142854,
+    "history": [
+        {
+            "epoch": 1,
+            "optimizer": "Adam",
+            "train_loss": 1.5108,
+            "train_acc": 39.9,
+            "val_loss": 1.4786,
+            "val_acc": 42.86
+        },
+        {
+            "epoch": 2,
+            "optimizer": "Adam",
+            "train_loss": 1.2704,
+            "train_acc": 43.19,
+            "val_loss": 1.5865,
+            "val_acc": 30.61
+        },
+        {
+            "epoch": 3,
+            "optimizer": "SGD",
+            "train_loss": 1.0945,
+            "train_acc": 46.84,
+            "val_loss": 1.9905,
+            "val_acc": 26.53
+        },
+        {
+            "epoch": 4,
+            "optimizer": "SGD",
+            "train_loss": 1.0511,
+            "train_acc": 50.36,
+            "val_loss": 1.964,
+            "val_acc": 22.45
+        },
+        {
+            "epoch": 5,
+            "optimizer": "SGD",
+            "train_loss": 1.023,
+            "train_acc": 48.18,
+            "val_loss": 2.1015,
+            "val_acc": 22.45
+        }
+    ],
+    "class_names": [
+        "BDC-BDR",
+        "Caries",
+        "Fractured Teeth",
+        "Healthy Teeth",
+        "Impacted teeth",
+        "Infection"
+    ]
+}

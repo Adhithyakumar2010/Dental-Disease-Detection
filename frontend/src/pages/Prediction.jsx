@@ -48,7 +48,7 @@ function Prediction() {
     const handlePredictSubmit = async (e) => {
         e.preventDefault();
         if (!selectedFile) {
-            setError("Please select an X-ray image file to upload.");
+            setError("Please select a dental X-ray image file to upload.");
             return;
         }
 
@@ -66,7 +66,7 @@ function Prediction() {
             const result = await predictImage(formData);
             setPredictionResult(result);
 
-            // Reload history to show updated records
+            // Refresh prediction history
             const updatedHistory = await getPredictions().catch(() => []);
             setPredictionsList(Array.isArray(updatedHistory) ? updatedHistory : []);
         } catch (err) {
@@ -75,6 +75,10 @@ function Prediction() {
             setLoading(false);
         }
     };
+
+    const probabilitiesDict = predictionResult
+        ? predictionResult.probability || predictionResult.probabilities || {}
+        : {};
 
     return (
         <div className="container-fluid py-2">
@@ -101,7 +105,7 @@ function Prediction() {
                     <form onSubmit={handlePredictSubmit}>
                         <div className="row g-3 align-items-end">
                             <div className="col-md-5">
-                                <label className="form-label fw-semibold">Select Patient (Optional)</label>
+                                <label className="form-label fw-semibold">Select Patient</label>
                                 <select
                                     className="form-select"
                                     value={selectedPatientId}
@@ -147,15 +151,23 @@ function Prediction() {
                         </div>
                     </form>
 
-                    {/* Prediction Result Section */}
+                    {/* Prediction Result Display */}
                     {predictionResult && (
                         <div className="mt-4 p-4 border rounded bg-light">
-                            <h5 className="text-success fw-bold mb-3">Prediction Result</h5>
+                            <div className="d-flex justify-content-between align-items-center mb-3">
+                                <h5 className="text-success fw-bold mb-0">Prediction Result</h5>
+                                {predictionResult.patient && (
+                                    <span className="badge bg-secondary">
+                                        Patient ID: {predictionResult.patient}
+                                    </span>
+                                )}
+                            </div>
+
                             <div className="row g-4 align-items-center">
-                                {imagePreview && (
+                                {(imagePreview || predictionResult.uploaded_image) && (
                                     <div className="col-md-4 text-center">
                                         <img
-                                            src={imagePreview}
+                                            src={imagePreview || predictionResult.uploaded_image}
                                             alt="Uploaded Dental X-Ray"
                                             className="img-fluid rounded border shadow-sm"
                                             style={{ maxHeight: "220px", objectFit: "cover" }}
@@ -164,7 +176,7 @@ function Prediction() {
                                     </div>
                                 )}
 
-                                <div className={imagePreview ? "col-md-8" : "col-md-12"}>
+                                <div className={imagePreview || predictionResult.uploaded_image ? "col-md-8" : "col-md-12"}>
                                     <div className="mb-3">
                                         <span className="text-muted d-block small">Predicted Disease</span>
                                         <span className="fs-4 fw-bold text-primary">
@@ -175,9 +187,9 @@ function Prediction() {
                                     <div className="mb-3">
                                         <span className="text-muted d-block small">Confidence Score</span>
                                         <div className="d-flex align-items-center">
-                                            <div className="progress flex-grow-1 me-3" style={{ height: "20px" }}>
+                                            <div className="progress flex-grow-1 me-3" style={{ height: "22px" }}>
                                                 <div
-                                                    className="progress-bar bg-success"
+                                                    className="progress-bar bg-success fw-semibold"
                                                     role="progressbar"
                                                     style={{ width: `${predictionResult.confidence}%` }}
                                                     aria-valuenow={predictionResult.confidence}
@@ -187,20 +199,20 @@ function Prediction() {
                                                     {predictionResult.confidence}%
                                                 </div>
                                             </div>
-                                            <span className="fw-bold">{predictionResult.confidence}%</span>
+                                            <span className="fw-bold fs-6">{predictionResult.confidence}%</span>
                                         </div>
                                     </div>
 
-                                    {predictionResult.probabilities && (
+                                    {typeof probabilitiesDict === "object" && Object.keys(probabilitiesDict).length > 0 && (
                                         <div>
                                             <span className="text-muted d-block small mb-2">Probability Distribution</span>
                                             <div className="row g-2">
-                                                {Object.entries(predictionResult.probabilities).map(([label, prob]) => (
+                                                {Object.entries(probabilitiesDict).map(([label, prob]) => (
                                                     <div key={label} className="col-sm-6">
                                                         <div className="p-2 border rounded bg-white d-flex justify-content-between align-items-center">
                                                             <span className="small fw-semibold">{label}</span>
                                                             <span className="badge bg-secondary">
-                                                                {(prob * 100).toFixed(2)}%
+                                                                {(Number(prob) * (prob <= 1 ? 100 : 1)).toFixed(2)}%
                                                             </span>
                                                         </div>
                                                     </div>
@@ -246,8 +258,8 @@ function Prediction() {
                                                 <td>{index + 1}</td>
                                                 <td className="fw-semibold">
                                                     {pred.patient_name ||
-                                                        (typeof pred.patient === "object"
-                                                            ? pred.patient?.patient_id
+                                                        (typeof pred.patient_details === "object"
+                                                            ? pred.patient_details?.patient_id || pred.patient_details?.full_name
                                                             : `Patient #${pred.patient || "N/A"}`)}
                                                 </td>
                                                 <td>

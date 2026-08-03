@@ -1,0 +1,71 @@
+{
+    "test_loss": 1.8039,
+    "test_accuracy": 10.53,
+    "per_class_accuracy": {
+        "BDC-BDR": 100.0,
+        "Caries": 0.0,
+        "Fractured Teeth": 0.0,
+        "Healthy Teeth": 0.0,
+        "Impacted teeth": 0.0,
+        "Infection": 0.0
+    },
+    "confusion_matrix": [
+        [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        [
+            26,
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        [
+            46,
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        [
+            20,
+            0,
+            0,
+            0,
+            0,
+            0
+        ],
+        [
+            6,
+            0,
+            0,
+            0,
+            0,
+            0
+        ]
+    ],
+    "class_names": [
+        "BDC-BDR",
+        "Caries",
+        "Fractured Teeth",
+        "Healthy Teeth",
+        "Impacted teeth",
+        "Infection"
+    ],
+    "classification_report": "sklearn classification_report not available"
+}

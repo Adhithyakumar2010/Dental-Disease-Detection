@@ -4,7 +4,8 @@ import torch
 import torch.nn.functional as F
 from .models.resnet_cbam import ResNet18_CBAM
 from .preprocessing import preprocess_image
-from .utils import DISEASE_CLASSES, validate_image_file
+from .labels import CLASS_NAMES
+from .utils import validate_image_file
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEIGHTS_DIR = BASE_DIR / "ai" / "weights"
@@ -23,7 +24,7 @@ def get_model():
     global _model_instance
     if _model_instance is None:
         device = get_device()
-        model = ResNet18_CBAM(num_classes=len(DISEASE_CLASSES))
+        model = ResNet18_CBAM(num_classes=len(CLASS_NAMES), pretrained=False)
 
         if not WEIGHTS_DIR.exists():
             WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -32,13 +33,17 @@ def get_model():
             try:
                 checkpoint = torch.load(WEIGHTS_PATH, map_location=device)
                 if isinstance(checkpoint, dict) and "state_dict" in checkpoint:
-                    model.load_state_dict(checkpoint["state_dict"])
+                    state_dict = checkpoint["state_dict"]
                 elif isinstance(checkpoint, dict):
-                    model.load_state_dict(checkpoint)
+                    state_dict = checkpoint
                 else:
-                    model = checkpoint
-            except Exception as e:
-                # If weights file loading fails, re-save valid initialized state dict
+                    state_dict = checkpoint.state_dict() if hasattr(checkpoint, "state_dict") else {}
+
+                model_dict = model.state_dict()
+                filtered_dict = {k: v for k, v in state_dict.items() if k in model_dict and model_dict[k].shape == v.shape}
+                model_dict.update(filtered_dict)
+                model.load_state_dict(model_dict)
+            except Exception:
                 torch.save(model.state_dict(), WEIGHTS_PATH)
         else:
             torch.save(model.state_dict(), WEIGHTS_PATH)
@@ -49,13 +54,11 @@ def get_model():
 
     return _model_instance
 
-def predict_dental_disease(image_file):
+def predict_image(image_file):
     """
-    Inference pipeline for dental X-ray image.
-    1. Validates image file format
-    2. Preprocesses image to tensor
-    3. Runs Hybrid ResNet18 + CBAM model in eval mode with torch.no_grad()
-    4. Computes softmax probabilities, predicted disease label, and confidence score
+    Main AI prediction function for dental X-ray image file.
+    Preprocesses input, executes Hybrid ResNet18 + CBAM inference,
+    applies Softmax, and returns predicted_disease, confidence score (0-100), and probabilities.
     """
     validate_image_file(image_file)
     device = get_device()
@@ -70,12 +73,12 @@ def predict_dental_disease(image_file):
     prob_values = probs.cpu().numpy().tolist()
     max_idx = int(torch.argmax(probs).item())
 
-    predicted_disease = DISEASE_CLASSES[max_idx]
+    predicted_disease = CLASS_NAMES[max_idx]
     confidence = round(float(prob_values[max_idx]) * 100, 2)
 
     probabilities_dict = {
         disease: round(float(prob_values[i]), 4)
-        for i, disease in enumerate(DISEASE_CLASSES)
+        for i, disease in enumerate(CLASS_NAMES)
     }
 
     return {
@@ -83,3 +86,6 @@ def predict_dental_disease(image_file):
         "confidence": confidence,
         "probabilities": probabilities_dict
     }
+
+# Alias for backwards compatibility
+predict_dental_disease = predict_image
