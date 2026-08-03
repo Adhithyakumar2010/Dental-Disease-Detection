@@ -1,14 +1,17 @@
 # Python
 backend/venv/
-backend/__pycache__/
-*.pyc
-
-# Django
 backend/db.sqlite3
-backend/media/
+backend/media/*
+!backend/media/uploads/.gitkeep
+!backend/media/heatmaps/.gitkeep
+!backend/media/reports/.gitkeep
+
+# Python cache
+**/__pycache__/
+*.pyc
 
 # React
 frontend/node_modules/
 
-# Environment files
+# Environment
 .env
