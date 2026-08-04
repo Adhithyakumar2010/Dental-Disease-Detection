@@ -6,6 +6,8 @@ from .models.resnet_cbam import ResNet18_CBAM
 from .preprocessing import preprocess_image
 from .labels import CLASS_NAMES
 from .utils import validate_image_file
+from .gradcam import GradCAM
+from .heatmap import generate_and_save_heatmap
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEIGHTS_DIR = BASE_DIR / "ai" / "weights"
@@ -57,8 +59,12 @@ def get_model():
 def predict_image(image_file):
     """
     Main AI prediction function for dental X-ray image file.
-    Preprocesses input, executes Hybrid ResNet18 + CBAM inference,
-    applies Softmax, and returns predicted_disease, confidence score (0-100), and probabilities.
+    1. Preprocesses input image.
+    2. Executes Hybrid ResNet18 + CBAM inference.
+    3. Computes Softmax confidence and class probability distribution.
+    4. Generates Grad-CAM heatmap highlighting critical decision regions.
+    5. Saves heatmap overlay image into media/heatmaps/.
+    6. Returns predicted_disease, confidence score, probabilities, and heatmap_image URL.
     """
     validate_image_file(image_file)
     device = get_device()
@@ -66,6 +72,7 @@ def predict_image(image_file):
 
     input_tensor = preprocess_image(image_file).to(device)
 
+    # Forward pass for prediction probabilities
     with torch.no_grad():
         outputs = model(input_tensor)
         probs = F.softmax(outputs, dim=1).squeeze(0)
@@ -81,11 +88,23 @@ def predict_image(image_file):
         for i, disease in enumerate(CLASS_NAMES)
     }
 
+    # Generate Grad-CAM Heatmap
+    heatmap_url = ""
+    try:
+        gradcam = GradCAM(model, target_layer=getattr(model, "layer4", None) or getattr(model, "cbam4", None))
+        cam_2d = gradcam.generate_heatmap(input_tensor, target_class=max_idx)
+        gradcam.remove_hooks()
+        heatmap_url = generate_and_save_heatmap(cam_2d, image_file)
+    except Exception as e:
+        print(f"Grad-CAM generation notice: {e}")
+        heatmap_url = ""
+
     return {
         "predicted_disease": predicted_disease,
         "confidence": confidence,
-        "probabilities": probabilities_dict
+        "probabilities": probabilities_dict,
+        "heatmap_image": heatmap_url
     }
 
-# Alias for backwards compatibility
+# Alias for backward compatibility
 predict_dental_disease = predict_image

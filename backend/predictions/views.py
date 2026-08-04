@@ -6,6 +6,8 @@ from .models import Prediction
 from .serializers import PredictionSerializer
 from patients.models import Patient
 from ai.predict import predict_image
+from reports.models import Report
+from reports.pdf_generator import generate_pdf_report
 
 class PredictionViewSet(viewsets.ModelViewSet):
     queryset = Prediction.objects.all().order_by('-prediction_date')
@@ -53,26 +55,58 @@ class PredictAPIView(APIView):
         # Save Prediction model record in PostgreSQL
         prediction_record = None
         max_prob_val = round(inference_result["confidence"] / 100.0, 4)
+        heatmap_url_path = inference_result.get("heatmap_image", "")
 
         if patient:
+            # Store heatmap relative path in FileField
+            heatmap_field_val = heatmap_url_path.replace('/media/', '', 1) if heatmap_url_path.startswith('/media/') else heatmap_url_path
+
             prediction_record = Prediction.objects.create(
                 patient=patient,
                 uploaded_image=image_file,
                 predicted_disease=inference_result["predicted_disease"],
                 confidence=inference_result["confidence"],
-                probability=max_prob_val
+                probability=max_prob_val,
+                heatmap_image=heatmap_field_val
             )
+
+        # Automatic Professional PDF Report Generation
+        report_record = None
+        pdf_rel_path = ""
+        if patient and prediction_record:
+            try:
+                pdf_rel_path = generate_pdf_report(
+                    patient=patient,
+                    prediction=prediction_record,
+                    probabilities_dict=inference_result.get("probabilities", {})
+                )
+                report_record = Report.objects.create(
+                    patient=patient,
+                    prediction=prediction_record,
+                    pdf_file=pdf_rel_path
+                )
+            except Exception as pe:
+                print(f"Notice: PDF report generation failed ({pe})")
+
+        full_heatmap_url = request.build_absolute_uri(heatmap_url_path) if heatmap_url_path else ""
 
         response_data = {
             "patient": patient.patient_id if patient else "N/A",
             "predicted_disease": inference_result["predicted_disease"],
             "confidence": inference_result["confidence"],
             "probability": inference_result["probabilities"],
+            "heatmap_image": full_heatmap_url
         }
+
         if prediction_record:
             response_data["prediction_id"] = prediction_record.id
             if prediction_record.uploaded_image:
                 response_data["uploaded_image"] = request.build_absolute_uri(prediction_record.uploaded_image.url)
+
+        if report_record:
+            response_data["report_id"] = report_record.id
+            if report_record.pdf_file:
+                response_data["pdf_url"] = request.build_absolute_uri(report_record.pdf_file.url)
 
         return Response(
             response_data,

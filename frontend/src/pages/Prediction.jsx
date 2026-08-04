@@ -10,6 +10,8 @@ function Prediction() {
 
     const [predictionResult, setPredictionResult] = useState(null);
     const [predictionsList, setPredictionsList] = useState([]);
+    const [selectedHistoryItem, setSelectedHistoryItem] = useState(null);
+
     const [loading, setLoading] = useState(false);
     const [historyLoading, setHistoryLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -82,7 +84,7 @@ function Prediction() {
 
     return (
         <div className="container-fluid py-2">
-            <h1 className="h3 mb-4">AI Prediction</h1>
+            <h1 className="h3 mb-4">AI Prediction & Grad-CAM Explainability</h1>
 
             {error && (
                 <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
@@ -99,7 +101,7 @@ function Prediction() {
             {/* Inference Card Form */}
             <div className="card shadow-sm mb-4">
                 <div className="card-header bg-primary text-white">
-                    <h5 className="card-title mb-0">Dental X-Ray Inference (Hybrid ResNet18 + CBAM)</h5>
+                    <h5 className="card-title mb-0">Dental X-Ray Inference (Hybrid ResNet18 + CBAM + Grad-CAM)</h5>
                 </div>
                 <div className="card-body">
                     <form onSubmit={handlePredictSubmit}>
@@ -141,7 +143,7 @@ function Prediction() {
                                     {loading ? (
                                         <>
                                             <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                            Predicting...
+                                            Analyzing...
                                         </>
                                     ) : (
                                         "Predict"
@@ -155,31 +157,59 @@ function Prediction() {
                     {predictionResult && (
                         <div className="mt-4 p-4 border rounded bg-light">
                             <div className="d-flex justify-content-between align-items-center mb-3">
-                                <h5 className="text-success fw-bold mb-0">Prediction Result</h5>
+                                <h5 className="text-success fw-bold mb-0">AI Diagnosis & Explainability</h5>
                                 {predictionResult.patient && (
-                                    <span className="badge bg-secondary">
+                                    <span className="badge bg-secondary fs-6">
                                         Patient ID: {predictionResult.patient}
                                     </span>
                                 )}
                             </div>
 
-                            <div className="row g-4 align-items-center">
+                            {/* Images Comparison Section */}
+                            <div className="row g-4 mb-4 text-center">
                                 {(imagePreview || predictionResult.uploaded_image) && (
-                                    <div className="col-md-4 text-center">
-                                        <img
-                                            src={imagePreview || predictionResult.uploaded_image}
-                                            alt="Uploaded Dental X-Ray"
-                                            className="img-fluid rounded border shadow-sm"
-                                            style={{ maxHeight: "220px", objectFit: "cover" }}
-                                        />
-                                        <small className="text-muted d-block mt-2">Uploaded Dental X-Ray</small>
+                                    <div className="col-md-6">
+                                        <div className="card h-100 shadow-sm border-0">
+                                            <div className="card-header bg-secondary text-white fw-semibold">
+                                                Original Dental X-Ray
+                                            </div>
+                                            <div className="card-body p-2 d-flex align-items-center justify-content-center bg-dark rounded-bottom">
+                                                <img
+                                                    src={imagePreview || predictionResult.uploaded_image}
+                                                    alt="Original Dental X-Ray"
+                                                    className="img-fluid rounded"
+                                                    style={{ maxHeight: "240px", objectFit: "contain" }}
+                                                />
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
 
-                                <div className={imagePreview || predictionResult.uploaded_image ? "col-md-8" : "col-md-12"}>
+                                {predictionResult.heatmap_image && (
+                                    <div className="col-md-6">
+                                        <div className="card h-100 shadow-sm border-0">
+                                            <div className="card-header bg-danger text-white fw-semibold">
+                                                Grad-CAM Explainable Heatmap (XAI)
+                                            </div>
+                                            <div className="card-body p-2 d-flex align-items-center justify-content-center bg-dark rounded-bottom">
+                                                <img
+                                                    src={predictionResult.heatmap_image}
+                                                    alt="Grad-CAM Explainable Heatmap"
+                                                    className="img-fluid rounded"
+                                                    style={{ maxHeight: "240px", objectFit: "contain" }}
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Metrics & Probabilities */}
+                            <div className="row g-4">
+                                <div className="col-md-6">
                                     <div className="mb-3">
                                         <span className="text-muted d-block small">Predicted Disease</span>
-                                        <span className="fs-4 fw-bold text-primary">
+                                        <span className="fs-3 fw-bold text-primary">
                                             {predictionResult.predicted_disease}
                                         </span>
                                     </div>
@@ -187,9 +217,9 @@ function Prediction() {
                                     <div className="mb-3">
                                         <span className="text-muted d-block small">Confidence Score</span>
                                         <div className="d-flex align-items-center">
-                                            <div className="progress flex-grow-1 me-3" style={{ height: "22px" }}>
+                                            <div className="progress flex-grow-1 me-3" style={{ height: "24px" }}>
                                                 <div
-                                                    className="progress-bar bg-success fw-semibold"
+                                                    className="progress-bar bg-success fw-bold"
                                                     role="progressbar"
                                                     style={{ width: `${predictionResult.confidence}%` }}
                                                     aria-valuenow={predictionResult.confidence}
@@ -199,13 +229,15 @@ function Prediction() {
                                                     {predictionResult.confidence}%
                                                 </div>
                                             </div>
-                                            <span className="fw-bold fs-6">{predictionResult.confidence}%</span>
+                                            <span className="fw-bold fs-5">{predictionResult.confidence}%</span>
                                         </div>
                                     </div>
+                                </div>
 
+                                <div className="col-md-6">
                                     {typeof probabilitiesDict === "object" && Object.keys(probabilitiesDict).length > 0 && (
                                         <div>
-                                            <span className="text-muted d-block small mb-2">Probability Distribution</span>
+                                            <span className="text-muted d-block small mb-2">Class Probabilities Breakdown</span>
                                             <div className="row g-2">
                                                 {Object.entries(probabilitiesDict).map(([label, prob]) => (
                                                     <div key={label} className="col-sm-6">
@@ -228,9 +260,9 @@ function Prediction() {
             </div>
 
             {/* Prediction History Table */}
-            <div className="card shadow-sm">
+            <div className="card shadow-sm mb-4">
                 <div className="card-header bg-light">
-                    <h5 className="card-title mb-0">Prediction History</h5>
+                    <h5 className="card-title mb-0">Prediction History & Grad-CAM Archives</h5>
                 </div>
                 <div className="card-body">
                     {historyLoading ? (
@@ -249,6 +281,7 @@ function Prediction() {
                                         <th scope="col">Predicted Disease</th>
                                         <th scope="col">Confidence</th>
                                         <th scope="col">Prediction Date</th>
+                                        <th scope="col" className="text-center">Grad-CAM Details</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -277,11 +310,19 @@ function Prediction() {
                                                         ? new Date(pred.prediction_date).toLocaleString()
                                                         : "N/A"}
                                                 </td>
+                                                <td className="text-center">
+                                                    <button
+                                                        className="btn btn-sm btn-outline-info"
+                                                        onClick={() => setSelectedHistoryItem(pred)}
+                                                    >
+                                                        View Grad-CAM
+                                                    </button>
+                                                </td>
                                             </tr>
                                         ))
                                     ) : (
                                         <tr>
-                                            <td colSpan="5" className="text-center py-4 text-muted">
+                                            <td colSpan="6" className="text-center py-4 text-muted">
                                                 No prediction records found.
                                             </td>
                                         </tr>
@@ -292,6 +333,92 @@ function Prediction() {
                     )}
                 </div>
             </div>
+
+            {/* Modal for Viewing Previous Prediction & Grad-CAM Heatmap */}
+            {selectedHistoryItem && (
+                <div className="modal fade show d-block tab-active" style={{ backgroundColor: "rgba(0,0,0,0.6)" }} tabIndex="-1">
+                    <div className="modal-dialog modal-lg modal-dialog-centered">
+                        <div className="modal-content">
+                            <div className="modal-header bg-dark text-white">
+                                <h5 className="modal-title">
+                                    Prediction Details & Grad-CAM Heatmap #{selectedHistoryItem.id}
+                                </h5>
+                                <button
+                                    type="button"
+                                    className="btn-close btn-close-white"
+                                    onClick={() => setSelectedHistoryItem(null)}
+                                ></button>
+                            </div>
+                            <div className="modal-body">
+                                <div className="row g-3 mb-3">
+                                    <div className="col-md-6">
+                                        <div className="p-3 border rounded bg-light">
+                                            <strong>Patient:</strong> {selectedHistoryItem.patient_name || selectedHistoryItem.patient}
+                                        </div>
+                                    </div>
+                                    <div className="col-md-6">
+                                        <div className="p-3 border rounded bg-light">
+                                            <strong>Date:</strong> {new Date(selectedHistoryItem.prediction_date).toLocaleString()}
+                                        </div>
+                                    </div>
+                                    <div className="col-md-6">
+                                        <div className="p-3 border rounded bg-primary text-white">
+                                            <strong>Disease:</strong> {selectedHistoryItem.predicted_disease}
+                                        </div>
+                                    </div>
+                                    <div className="col-md-6">
+                                        <div className="p-3 border rounded bg-success text-white">
+                                            <strong>Confidence:</strong> {(selectedHistoryItem.confidence > 1 ? selectedHistoryItem.confidence : selectedHistoryItem.confidence * 100).toFixed(1)}%
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="row g-3 text-center">
+                                    <div className="col-md-6">
+                                        <div className="border rounded p-2 bg-dark">
+                                            <span className="text-white small d-block mb-2">Original X-Ray</span>
+                                            {selectedHistoryItem.uploaded_image ? (
+                                                <img
+                                                    src={selectedHistoryItem.uploaded_image}
+                                                    alt="Original X-Ray"
+                                                    className="img-fluid rounded"
+                                                    style={{ maxHeight: "250px", objectFit: "contain" }}
+                                                />
+                                            ) : (
+                                                <div className="py-5 text-muted">No Original Image</div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <div className="col-md-6">
+                                        <div className="border rounded p-2 bg-dark">
+                                            <span className="text-white small d-block mb-2">Grad-CAM Heatmap</span>
+                                            {selectedHistoryItem.heatmap_image ? (
+                                                <img
+                                                    src={selectedHistoryItem.heatmap_image}
+                                                    alt="Grad-CAM Heatmap"
+                                                    className="img-fluid rounded"
+                                                    style={{ maxHeight: "250px", objectFit: "contain" }}
+                                                />
+                                            ) : (
+                                                <div className="py-5 text-muted">No Heatmap Image</div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="modal-footer">
+                                <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setSelectedHistoryItem(null)}
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
