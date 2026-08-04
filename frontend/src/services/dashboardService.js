@@ -1,14 +1,5 @@
-import { request } from "./api";
-
-export const getDashboardStats = async () => {
-    return await request("/dashboard/");
-};
+import api from "./api";
 
 export const getAnalyticsData = async () => {
-    return await request("/dashboard/analytics/");
-};
-
-export default {
-    getDashboardStats,
-    getAnalyticsData,
+    return api.get("/dashboard/analytics/");
 };

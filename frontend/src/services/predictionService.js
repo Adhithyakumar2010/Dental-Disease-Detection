@@ -1,44 +1,17 @@
-import { request } from "./api";
+import api from "./api";
 
-export const getPredictions = async () => {
-    return await request("/predictions/");
+export const getPredictions = async (params) => {
+    return api.get("/predictions/", { params });
 };
 
 export const getPredictionById = async (id) => {
-    return await request(`/predictions/${id}/`);
-};
-
-export const createPrediction = async (predictionData) => {
-    return await request("/predictions/", {
-        method: "POST",
-        body: predictionData,
-    });
+    return api.get(`/predictions/${id}/`);
 };
 
 export const predictImage = async (formData) => {
-    const BASE_URL = "http://127.0.0.1:8000/api";
-    const response = await fetch(`${BASE_URL}/predict/`, {
-        method: "POST",
-        body: formData,
+    return api.post("/predict/", formData, {
+        headers: {
+            "Content-Type": "multipart/form-data",
+        },
     });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(data.error || data.detail || data.message || "Prediction failed.");
-    }
-    return data;
-};
-
-export const deletePrediction = async (id) => {
-    return await request(`/predictions/${id}/`, {
-        method: "DELETE",
-    });
-};
-
-export default {
-    getPredictions,
-    getPredictionById,
-    createPrediction,
-    predictImage,
-    deletePrediction,
 };

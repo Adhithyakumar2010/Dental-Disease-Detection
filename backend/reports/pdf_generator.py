@@ -3,7 +3,7 @@ import uuid
 from pathlib import Path
 from django.conf import settings
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter, A4
+from reportlab.lib.pagesizes import A4
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
@@ -17,11 +17,11 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from .utils import get_reports_media_dir, resolve_file_path
 
-def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_name="Dr. Dental Specialist"):
+def generate_pdf_report(patient, prediction, probabilities_dict=None):
     """
-    Generates a professional A4 clinical PDF report using ReportLab.
-    Includes patient details, prediction results, confidence score,
-    disease probability breakdown, original Dental X-ray image, and Grad-CAM heatmap.
+    Generates a clean A4 PDF diagnostic report using ReportLab.
+    Summarizes patient information, AI prediction, confidence score,
+    disease probabilities breakdown, original Dental X-ray image, and Grad-CAM heatmap.
     Returns relative path stored in FileField (e.g. 'reports/report_abc123.pdf').
     """
     reports_dir = get_reports_media_dir()
@@ -40,19 +40,16 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
     story = []
     styles = getSampleStyleSheet()
 
-    # Custom Color Palette
-    PRIMARY_COLOR = colors.HexColor("#0D6EFD")
-    DARK_COLOR = colors.HexColor("#212529")
-    LIGHT_BG = colors.HexColor("#F8F9FA")
-    ACCENT_COLOR = colors.HexColor("#198754")
-    BORDER_COLOR = colors.HexColor("#DEE2E6")
+    PRIMARY_COLOR = colors.HexColor("#2563EB")
+    DARK_COLOR = colors.HexColor("#0F172A")
+    LIGHT_BG = colors.HexColor("#F8FAFC")
+    BORDER_COLOR = colors.HexColor("#E2E8F0")
 
-    # Custom Paragraph Styles
     title_style = ParagraphStyle(
         'DocTitle',
         parent=styles['Heading1'],
-        fontSize=20,
-        leading=24,
+        fontSize=18,
+        leading=22,
         textColor=PRIMARY_COLOR,
         alignment=0,
         fontName='Helvetica-Bold'
@@ -62,7 +59,7 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
         parent=styles['Normal'],
         fontSize=10,
         leading=14,
-        textColor=colors.HexColor("#6C757D"),
+        textColor=colors.HexColor("#64748B"),
         alignment=0
     )
     section_heading = ParagraphStyle(
@@ -91,28 +88,28 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
         textColor=DARK_COLOR
     )
 
-    # 1. Header Section
+    # 1. Header
     header_data = [
         [
             Paragraph("<b>Dental Disease Detection System</b>", title_style),
-            Paragraph("<b>CLINICAL DIAGNOSTIC REPORT</b>", ParagraphStyle('RightSub', parent=subtitle_style, alignment=2, fontName='Helvetica-Bold', fontSize=12, textColor=PRIMARY_COLOR))
+            Paragraph("<b>AI DIAGNOSTIC REPORT</b>", ParagraphStyle('RightSub', parent=subtitle_style, alignment=2, fontName='Helvetica-Bold', fontSize=11, textColor=PRIMARY_COLOR))
         ],
         [
-            Paragraph("AI-Assisted Dental OPG X-Ray Analysis & Explainable AI (Grad-CAM)", subtitle_style),
+            Paragraph("Hybrid ResNet18 + CBAM & Grad-CAM Explainability", subtitle_style),
             Paragraph(f"Date: {prediction.prediction_date.strftime('%Y-%m-%d %H:%M') if hasattr(prediction, 'prediction_date') and prediction.prediction_date else 'N/A'}", ParagraphStyle('RightDate', parent=subtitle_style, alignment=2))
         ]
     ]
-    header_table = Table(header_data, colWidths=[3.8 * inch, 3.4 * inch])
+    header_table = Table(header_data, colWidths=[4.0 * inch, 3.2 * inch])
     header_table.setStyle(TableStyle([
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('BOTTOMPADDING', (0,0), (-1,-1), 2),
         ('TOPPADDING', (0,0), (-1,-1), 2),
     ]))
     story.append(header_table)
-    story.append(Spacer(1, 6))
+    story.append(Spacer(1, 4))
     story.append(HRFlowable(width="100%", thickness=1.5, color=PRIMARY_COLOR, spaceBefore=2, spaceAfter=8))
 
-    # 2. Patient & Report Details Table
+    # 2. Patient Details Table
     patient_info_data = [
         [
             Paragraph("<b>Patient ID:</b>", normal_bold),
@@ -129,8 +126,8 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
         [
             Paragraph("<b>Phone:</b>", normal_bold),
             Paragraph(str(getattr(patient, 'phone_number', 'N/A')), normal_text),
-            Paragraph("<b>Attending Doctor:</b>", normal_bold),
-            Paragraph(str(doctor_name), normal_text)
+            Paragraph("<b>Address:</b>", normal_bold),
+            Paragraph(str(getattr(patient, 'address', 'N/A')), normal_text)
         ]
     ]
     info_table = Table(patient_info_data, colWidths=[1.2 * inch, 2.4 * inch, 1.3 * inch, 2.3 * inch])
@@ -148,23 +145,22 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
     story.append(Spacer(1, 10))
 
     # 3. AI Prediction Summary Box
-    story.append(Paragraph("AI Diagnostic Summary", section_heading))
-    
+    story.append(Paragraph("AI Prediction Results", section_heading))
     pred_disease = getattr(prediction, 'predicted_disease', 'N/A')
     confidence = getattr(prediction, 'confidence', 0.0)
 
     diag_data = [
         [
             Paragraph("<b>Predicted Disease:</b>", normal_bold),
-            Paragraph(f"<font color='#0D6EFD' size='11'><b>{pred_disease}</b></font>", normal_text),
+            Paragraph(f"<font color='#2563EB' size='11'><b>{pred_disease}</b></font>", normal_text),
             Paragraph("<b>Confidence Score:</b>", normal_bold),
-            Paragraph(f"<font color='#198754' size='11'><b>{confidence:.2f}%</b></font>", normal_text)
+            Paragraph(f"<font color='#10B981' size='11'><b>{confidence:.2f}%</b></font>", normal_text)
         ]
     ]
     diag_table = Table(diag_data, colWidths=[1.5 * inch, 2.2 * inch, 1.5 * inch, 2.0 * inch])
     diag_table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#E7F1FF")),
-        ('BOX', (0,0), (-1,-1), 1, colors.HexColor("#0D6EFD")),
+        ('BACKGROUND', (0,0), (-1,-1), colors.HexColor("#EFF6FF")),
+        ('BOX', (0,0), (-1,-1), 1, PRIMARY_COLOR),
         ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
         ('TOPPADDING', (0,0), (-1,-1), 6),
         ('BOTTOMPADDING', (0,0), (-1,-1), 6),
@@ -174,22 +170,22 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
     story.append(diag_table)
     story.append(Spacer(1, 10))
 
-    # 4. Side-by-Side Images (Original X-Ray & Grad-CAM Heatmap)
-    story.append(Paragraph("Radiological Images & Grad-CAM Explainability", section_heading))
+    # 4. Images Section (Original X-Ray & Grad-CAM Heatmap)
+    story.append(Paragraph("Original X-Ray & Grad-CAM Heatmap", section_heading))
 
     orig_path = resolve_file_path(getattr(prediction, 'uploaded_image', None))
     heat_path = resolve_file_path(getattr(prediction, 'heatmap_image', None))
 
     img_size = 2.4 * inch
 
-    orig_rl_img = Paragraph("<i>Original Image Not Found</i>", normal_text)
+    orig_rl_img = Paragraph("<i>Original Image Not Available</i>", normal_text)
     if orig_path and os.path.exists(orig_path):
         try:
             orig_rl_img = RLImage(orig_path, width=img_size, height=img_size)
         except Exception:
             pass
 
-    heat_rl_img = Paragraph("<i>Heatmap Image Not Found</i>", normal_text)
+    heat_rl_img = Paragraph("<i>Heatmap Image Not Available</i>", normal_text)
     if heat_path and os.path.exists(heat_path):
         try:
             heat_rl_img = RLImage(heat_path, width=img_size, height=img_size)
@@ -199,7 +195,7 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
     images_data = [
         [
             Paragraph("<b>Original Dental OPG X-Ray</b>", ParagraphStyle('ImgCap1', parent=normal_bold, alignment=1)),
-            Paragraph("<b>Grad-CAM Explainable Heatmap (XAI)</b>", ParagraphStyle('ImgCap2', parent=normal_bold, alignment=1))
+            Paragraph("<b>Grad-CAM Heatmap</b>", ParagraphStyle('ImgCap2', parent=normal_bold, alignment=1))
         ],
         [orig_rl_img, heat_rl_img]
     ]
@@ -246,33 +242,11 @@ def generate_pdf_report(patient, prediction, probabilities_dict=None, doctor_nam
         story.append(prob_table)
         story.append(Spacer(1, 12))
 
-    # 6. Doctor Sign-off & Printable Footer
-    sign_data = [
-        [
-            Paragraph("<b>Authorized Doctor Signature:</b>", normal_bold),
-            Paragraph("________________________", normal_text)
-        ],
-        [
-            Paragraph(f"Dr. Name: <b>{doctor_name}</b>", normal_text),
-            Paragraph("License No: <b>DENT-88492</b>", normal_text)
-        ]
-    ]
-    sign_table = Table(sign_data, colWidths=[3.6 * inch, 3.6 * inch])
-    sign_table.setStyle(TableStyle([
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('TOPPADDING', (0,0), (-1,-1), 2),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
-    ]))
-    story.append(sign_table)
-    story.append(Spacer(1, 10))
-
-    story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#ADB5BD"), spaceBefore=4, spaceAfter=4))
+    story.append(HRFlowable(width="100%", thickness=0.5, color=colors.HexColor("#CBD5E1"), spaceBefore=4, spaceAfter=4))
     story.append(Paragraph(
-        "<i>Disclaimer: This report is automatically generated by the Dental Disease Detection System (Hybrid ResNet18 + CBAM). It is intended for clinical assistance only and should be reviewed by a licensed dental healthcare professional.</i>",
-        ParagraphStyle('FooterDisclaimer', parent=styles['Normal'], fontSize=7.5, leading=9.5, textColor=colors.HexColor("#6C757D"), alignment=1)
+        "<i>Generated by Dental Disease Detection System (Hybrid ResNet18 + CBAM & Grad-CAM). Portfolio Project.</i>",
+        ParagraphStyle('FooterDisclaimer', parent=styles['Normal'], fontSize=8, leading=10, textColor=colors.HexColor("#64748B"), alignment=1)
     ))
 
-    # Build Document
     doc.build(story)
-
     return f"reports/{unique_filename}"

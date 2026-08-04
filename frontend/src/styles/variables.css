@@ -1,0 +1,47 @@
+:root {
+  /* Primary SaaS Healthcare Palette */
+  --primary-color: #0D6EFD;
+  --primary-hover: #0b5ed7;
+  --primary-subtle: #e7f1ff;
+  
+  --success-color: #198754;
+  --success-subtle: #d1e7dd;
+  
+  --danger-color: #DC3545;
+  --danger-subtle: #f8d7da;
+  
+  --warning-color: #FFC107;
+  --warning-subtle: #fff3cd;
+  
+  --info-color: #0dcaf0;
+  --info-subtle: #cff4fc;
+
+  /* Neutrals */
+  --bg-main: #F8F9FA;
+  --sidebar-bg: #1E293B;
+  --sidebar-hover: #334155;
+  --sidebar-active: #0D6EFD;
+  --sidebar-text: #94A3B8;
+  --sidebar-text-active: #FFFFFF;
+
+  --card-bg: #FFFFFF;
+  --border-color: #E2E8F0;
+  --text-dark: #212529;
+  --text-muted: #6C757D;
+
+  /* Dimensions */
+  --navbar-height: 70px;
+  --sidebar-width: 270px;
+  --sidebar-collapsed-width: 80px;
+  --card-radius: 14px;
+  --btn-radius: 10px;
+
+  /* Shadows */
+  --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+  --card-shadow-hover: 0 12px 28px -4px rgba(13, 110, 253, 0.12);
+  --navbar-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  --dropdown-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15);
+
+  /* Typography */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}

@@ -1,1 +1,14 @@
-/* Root styles handled via global.css and Bootstrap */
+@import "./styles/variables.css";
+@import "./styles/global.css";
+@import "./styles/layout.css";
+@import "./styles/sidebar.css";
+@import "./styles/navbar.css";
+@import "./styles/cards.css";
+@import "./styles/tables.css";
+@import "./styles/forms.css";
+@import "./styles/prediction.css";
+@import "./styles/responsive.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

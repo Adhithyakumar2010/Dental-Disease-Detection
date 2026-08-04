@@ -1,45 +1,21 @@
-import { request } from "./api";
+import api from "./api";
 
-export const getPatients = async () => {
-    return await request("/patients/");
+export const getPatients = async (params) => {
+    return api.get("/patients/", { params });
 };
 
 export const getPatientById = async (id) => {
-    return await request(`/patients/${id}/`);
+    return api.get(`/patients/${id}/`);
 };
 
 export const createPatient = async (patientData) => {
-    return await request("/patients/", {
-        method: "POST",
-        body: patientData,
-    });
+    return api.post("/patients/", patientData);
 };
 
 export const updatePatient = async (id, patientData) => {
-    return await request(`/patients/${id}/`, {
-        method: "PUT",
-        body: patientData,
-    });
-};
-
-export const patchPatient = async (id, patientData) => {
-    return await request(`/patients/${id}/`, {
-        method: "PATCH",
-        body: patientData,
-    });
+    return api.put(`/patients/${id}/`, patientData);
 };
 
 export const deletePatient = async (id) => {
-    return await request(`/patients/${id}/`, {
-        method: "DELETE",
-    });
-};
-
-export default {
-    getPatients,
-    getPatientById,
-    createPatient,
-    updatePatient,
-    patchPatient,
-    deletePatient,
+    return api.delete(`/patients/${id}/`);
 };

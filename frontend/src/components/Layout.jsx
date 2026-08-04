@@ -1,20 +1,30 @@
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import Navbar from "./Navbar";
-import Sidebar from "./Sidebar";
+import Sidebar from "./layout/Sidebar";
+import Navbar from "./layout/Navbar";
+import { ToastProvider } from "./ui/ToastContext";
 
 function Layout() {
+    const [collapsed, setCollapsed] = useState(false);
+
+    const toggleSidebar = () => {
+        setCollapsed((prev) => !prev);
+    };
+
     return (
-        <div className="d-flex flex-column min-vh-100">
-            <Navbar />
-            <div className="container-fluid flex-grow-1 pt-5 mt-3">
-                <div className="row">
-                    <Sidebar />
-                    <main className="col-md-9 col-lg-10 px-md-4 py-3">
-                        <Outlet />
+        <ToastProvider>
+            <div id="app-container">
+                <Sidebar collapsed={collapsed} onToggleCollapse={toggleSidebar} />
+                <div id="main-wrapper" className={collapsed ? "sidebar-collapsed" : ""}>
+                    <Navbar collapsed={collapsed} onToggleSidebar={toggleSidebar} />
+                    <main id="content-area">
+                        <div className="container-fluid p-0">
+                            <Outlet />
+                        </div>
                     </main>
                 </div>
             </div>
-        </div>
+        </ToastProvider>
     );
 }
 

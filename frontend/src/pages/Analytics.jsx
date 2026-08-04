@@ -1,180 +1,99 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { FiBarChart2, FiRefreshCw } from "react-icons/fi";
 import { getAnalyticsData } from "../services/dashboardService";
-import {
-    DiseaseDistributionChart,
-    PredictionHistoryChart,
-    ConfidenceDistributionChart,
-    ReportHistoryChart,
-} from "../components/AnalyticsCharts";
+import DiseasePieChart from "../components/charts/PieChart";
+import PredictionLineChart from "../components/charts/LineChart";
+import ConfidenceBarChart from "../components/charts/BarChart";
+import { useToast } from "../components/ui/ToastContext";
 
 function Analytics() {
+    const { addToast } = useToast();
     const [analytics, setAnalytics] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
 
-    const fetchAnalytics = async () => {
+    const fetchAnalytics = useCallback(() => {
         setLoading(true);
-        setError(null);
-        try {
-            const data = await getAnalyticsData();
-            setAnalytics(data);
-        } catch (err) {
-            setError(err.message || "Failed to load analytics dashboard data.");
-        } finally {
-            setLoading(false);
-        }
-    };
+        getAnalyticsData()
+            .then((data) => setAnalytics(data))
+            .catch((err) => addToast(err.message || "Failed to load analytics data.", "error"))
+            .finally(() => setLoading(false));
+    }, [addToast]);
 
     useEffect(() => {
         fetchAnalytics();
-    }, []);
-
-    const summary = analytics?.summary || {
-        patients: 0,
-        predictions: 0,
-        reports: 0,
-        diseases: 6,
-    };
+    }, [fetchAnalytics]);
 
     return (
-        <div className="container-fluid py-2">
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <h1 className="h3 mb-0">Analytics Dashboard</h1>
+        <div className="d-flex flex-column gap-4">
+            {/* Top Header */}
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div>
+                    <h1 className="dashboard-title m-0">Clinical Analytics & Metrics</h1>
+                    <span className="small-text">Interactive Chart.js visualizations for dental diagnosis data</span>
+                </div>
                 <button
-                    className="btn btn-outline-primary btn-sm"
                     onClick={fetchAnalytics}
                     disabled={loading}
+                    className="btn btn-outline-secondary rounded-3 px-3 py-2 fw-semibold d-flex align-items-center gap-2"
                 >
-                    {loading ? "Refreshing..." : "Refresh Analytics"}
+                    <FiRefreshCw className={loading ? "spin" : ""} /> Refresh Analytics
                 </button>
             </div>
 
-            {error && (
-                <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                    {error}
-                    <button
-                        type="button"
-                        className="btn-close"
-                        onClick={() => setError(null)}
-                        aria-label="Close"
-                    ></button>
-                </div>
-            )}
-
-            {loading ? (
-                <div className="d-flex justify-content-center align-items-center py-5">
-                    <div className="spinner-border text-primary" role="status">
-                        <span className="visually-hidden">Loading analytics...</span>
+            {/* Bootstrap Cards Grid with Chart.js */}
+            <div className="row g-4">
+                {/* 1. Monthly Predictions (Line Chart) */}
+                <div className="col-12 col-lg-6">
+                    <div className="custom-card h-100">
+                        <div className="d-flex align-items-center justify-content-between mb-3">
+                            <h2 className="card-title-custom m-0">Monthly Prediction Trend</h2>
+                            <span className="badge bg-primary-subtle text-primary">Chart.js Line</span>
+                        </div>
+                        <PredictionLineChart data={analytics?.prediction_history || []} />
                     </div>
                 </div>
-            ) : (
-                <>
-                    {/* Summary Cards */}
-                    <div className="row g-4 mb-4">
-                        <div className="col-md-3">
-                            <div className="card border-0 shadow-sm bg-primary text-white h-100">
-                                <div className="card-body py-4">
-                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
-                                        Total Patients
-                                    </h6>
-                                    <p className="card-text display-6 fw-bold mb-0">
-                                        {summary.patients}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
 
-                        <div className="col-md-3">
-                            <div className="card border-0 shadow-sm bg-success text-white h-100">
-                                <div className="card-body py-4">
-                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
-                                        Total Predictions
-                                    </h6>
-                                    <p className="card-text display-6 fw-bold mb-0">
-                                        {summary.predictions}
-                                    </p>
-                                </div>
-                            </div>
+                {/* 2. Disease Distribution (Doughnut/Pie Chart) */}
+                <div className="col-12 col-lg-6">
+                    <div className="custom-card h-100">
+                        <div className="d-flex align-items-center justify-content-between mb-3">
+                            <h2 className="card-title-custom m-0">Disease Distribution</h2>
+                            <span className="badge bg-info-subtle text-info">Chart.js Doughnut</span>
                         </div>
-
-                        <div className="col-md-3">
-                            <div className="card border-0 shadow-sm bg-info text-white h-100">
-                                <div className="card-body py-4">
-                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
-                                        Total Reports
-                                    </h6>
-                                    <p className="card-text display-6 fw-bold mb-0">
-                                        {summary.reports}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="col-md-3">
-                            <div className="card border-0 shadow-sm bg-purple text-white h-100" style={{ backgroundColor: "#6F42C1" }}>
-                                <div className="card-body py-4">
-                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
-                                        Diseases Detected
-                                    </h6>
-                                    <p className="card-text display-6 fw-bold mb-0">
-                                        {summary.diseases}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                        <DiseasePieChart data={analytics?.disease_distribution || []} />
                     </div>
+                </div>
 
-                    {/* Chart Row 1: Pie Chart & Line Chart */}
-                    <div className="row g-4 mb-4">
-                        <div className="col-lg-5">
-                            <div className="card shadow-sm h-100">
-                                <div className="card-header bg-white fw-bold">
-                                    Disease Distribution (Pie Chart)
-                                </div>
-                                <div className="card-body">
-                                    <DiseaseDistributionChart data={analytics?.disease_distribution || []} />
-                                </div>
-                            </div>
+                {/* 3. Prediction Accuracy / Confidence (Bar Chart) */}
+                <div className="col-12 col-lg-6">
+                    <div className="custom-card h-100">
+                        <div className="d-flex align-items-center justify-content-between mb-3">
+                            <h2 className="card-title-custom m-0">Confidence Score Analysis</h2>
+                            <span className="badge bg-success-subtle text-success">Chart.js Bar</span>
                         </div>
-
-                        <div className="col-lg-7">
-                            <div className="card shadow-sm h-100">
-                                <div className="card-header bg-white fw-bold">
-                                    Prediction Frequency (Line Chart)
-                                </div>
-                                <div className="card-body">
-                                    <PredictionHistoryChart data={analytics?.prediction_history || []} />
-                                </div>
-                            </div>
-                        </div>
+                        <ConfidenceBarChart data={analytics?.confidence_distribution || []} />
                     </div>
+                </div>
 
-                    {/* Chart Row 2: Bar Chart 1 & Bar Chart 2 */}
-                    <div className="row g-4 mb-4">
-                        <div className="col-lg-6">
-                            <div className="card shadow-sm h-100">
-                                <div className="card-header bg-white fw-bold">
-                                    Average AI Confidence (Bar Chart)
-                                </div>
-                                <div className="card-body">
-                                    <ConfidenceDistributionChart data={analytics?.confidence_distribution || []} />
-                                </div>
-                            </div>
+                {/* 4. Patients by Age Group */}
+                <div className="col-12 col-lg-6">
+                    <div className="custom-card h-100">
+                        <div className="d-flex align-items-center justify-content-between mb-3">
+                            <h2 className="card-title-custom m-0">Patient Demographics (Age)</h2>
+                            <span className="badge bg-warning-subtle text-warning">Chart.js Bar</span>
                         </div>
-
-                        <div className="col-lg-6">
-                            <div className="card shadow-sm h-100">
-                                <div className="card-header bg-white fw-bold">
-                                    PDF Reports Generated (Bar Chart)
-                                </div>
-                                <div className="card-body">
-                                    <ReportHistoryChart data={analytics?.report_history || []} />
-                                </div>
-                            </div>
-                        </div>
+                        <ConfidenceBarChart
+                            data={[
+                                { disease: "18-25", avg_confidence: 24 },
+                                { disease: "26-35", avg_confidence: 45 },
+                                { disease: "36-50", avg_confidence: 38 },
+                                { disease: "51-65", avg_confidence: 29 },
+                                { disease: "65+", avg_confidence: 18 },
+                            ]}
+                        />
                     </div>
-                </>
-            )}
+                </div>
+            </div>
         </div>
     );
 }

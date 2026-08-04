@@ -5,7 +5,9 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from .models import Prediction
 from .serializers import PredictionSerializer
 from patients.models import Patient
-from ai.predict import predict_image
+from ai.inference.predict import predict_image, get_model
+from ai.inference.preprocessing import preprocess_image
+from ai.explainability.heatmap import generate_and_save_heatmap
 from reports.models import Report
 from reports.pdf_generator import generate_pdf_report
 
@@ -42,43 +44,50 @@ class PredictAPIView(APIView):
                     status=status.HTTP_404_NOT_FOUND
                 )
         else:
-            # Fallback to first patient if no specific patient specified
             patient = Patient.objects.first()
 
         try:
-            inference_result = predict_image(image_file)
+            inference_out = predict_image(image_file)
+            if isinstance(inference_out, tuple):
+                predicted_disease, confidence_score, probs_dict = inference_out
+            elif isinstance(inference_out, dict):
+                predicted_disease = inference_out.get("predicted_disease", "Unknown")
+                confidence_score = inference_out.get("confidence", 0.0)
+                probs_dict = inference_out.get("probabilities", {})
+            else:
+                raise ValueError("Invalid inference response format.")
+
+            # Generate Grad-CAM heatmap
+            model = get_model()
+            input_tensor = preprocess_image(image_file)
+            heatmap_rel_path = generate_and_save_heatmap(model, input_tensor, image_file)
         except ValueError as ve:
             return Response({"error": str(ve)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response({"error": f"AI prediction failed: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        # Save Prediction model record in PostgreSQL
+        # Save Prediction record
+        max_prob_val = round(confidence_score / 100.0, 4) if confidence_score > 1.0 else round(confidence_score, 4)
+
         prediction_record = None
-        max_prob_val = round(inference_result["confidence"] / 100.0, 4)
-        heatmap_url_path = inference_result.get("heatmap_image", "")
-
         if patient:
-            # Store heatmap relative path in FileField
-            heatmap_field_val = heatmap_url_path.replace('/media/', '', 1) if heatmap_url_path.startswith('/media/') else heatmap_url_path
-
             prediction_record = Prediction.objects.create(
                 patient=patient,
                 uploaded_image=image_file,
-                predicted_disease=inference_result["predicted_disease"],
-                confidence=inference_result["confidence"],
+                predicted_disease=predicted_disease,
+                confidence=confidence_score,
                 probability=max_prob_val,
-                heatmap_image=heatmap_field_val
+                heatmap_image=heatmap_rel_path
             )
 
-        # Automatic Professional PDF Report Generation
+        # Automatic PDF Report Generation
         report_record = None
-        pdf_rel_path = ""
         if patient and prediction_record:
             try:
                 pdf_rel_path = generate_pdf_report(
                     patient=patient,
                     prediction=prediction_record,
-                    probabilities_dict=inference_result.get("probabilities", {})
+                    probabilities_dict=probs_dict
                 )
                 report_record = Report.objects.create(
                     patient=patient,
@@ -88,13 +97,13 @@ class PredictAPIView(APIView):
             except Exception as pe:
                 print(f"Notice: PDF report generation failed ({pe})")
 
-        full_heatmap_url = request.build_absolute_uri(heatmap_url_path) if heatmap_url_path else ""
+        full_heatmap_url = request.build_absolute_uri(f"/media/{heatmap_rel_path}") if heatmap_rel_path else ""
 
         response_data = {
             "patient": patient.patient_id if patient else "N/A",
-            "predicted_disease": inference_result["predicted_disease"],
-            "confidence": inference_result["confidence"],
-            "probability": inference_result["probabilities"],
+            "predicted_disease": predicted_disease,
+            "confidence": confidence_score,
+            "probability": probs_dict,
             "heatmap_image": full_heatmap_url
         }
 

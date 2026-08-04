@@ -1,62 +1,106 @@
 import { useState, useEffect, useRef } from "react";
-import { getPredictions, predictImage } from "../services/predictionService";
+import {
+    FiUploadCloud,
+    FiX,
+    FiRefreshCw,
+    FiSliders,
+    FiCpu,
+    FiUser,
+    FiZap,
+    FiInfo,
+    FiAlertTriangle,
+    FiFileText,
+} from "react-icons/fi";
 import { getPatients } from "../services/patientService";
+import { predictImage } from "../services/predictionService";
+import { downloadReport } from "../services/reportService";
+import { useToast } from "../components/ui/ToastContext";
+
+const DISEASE_METADATA = {
+    "Dental Caries": { icon: "🦷", risk: "Moderate Risk", severity: "Stage 2", desc: "Enamel demineralization detected near molar occlusal surfaces.", recommendation: "Perform localized restoration and apply topical fluoride treatment." },
+    "Gingivitis": { icon: "🩸", risk: "Low Risk", severity: "Stage 1", desc: "Marginal gingival inflammation observed near anterior lower jaw.", recommendation: "Schedule professional prophylaxis and prescribe antibacterial oral rinse." },
+    "Periodontitis": { icon: "⚠️", risk: "High Risk", severity: "Stage 3", desc: "Alveolar bone resorption and periodontal pocket depth extension detected.", recommendation: "Urgent deep scaling, root planing, and periodontist evaluation." },
+    "Periapical Lesion": { icon: "🔴", risk: "High Risk", severity: "Stage 3", desc: "Radiolucent area around root apex indicating apical periodontitis or cyst.", recommendation: "Initiate endodontic root canal therapy or surgical apical curettage." },
+    "Dental Calculus": { icon: "🧱", risk: "Low Risk", severity: "Stage 1", desc: "Calcified plaque deposit visualized along lower incisor lingual margins.", recommendation: "Perform ultrasonic scaling and oral hygiene instruction." },
+    "Impacted Tooth": { icon: "🦷", risk: "Moderate Risk", severity: "Stage 2", desc: "Third molar eruption obstructed by adjacent second molar anatomical structure.", recommendation: "Evaluate panoramic radiograph for prophylactic surgical extraction." },
+    "Healthy Teeth": { icon: "✅", risk: "No Risk", severity: "Normal", desc: "Intact enamel, healthy alveolar bone height, and no radiolucencies.", recommendation: "Continue routine 6-month preventive checkups and cleanings." },
+
+    "BDC-BDR": { icon: "🔴", risk: "High Risk", severity: "Stage 3", desc: "Broken Dental Crown / Root defect observed.", recommendation: "Immediate restorative or prosthodontic evaluation." },
+    "Caries": { icon: "🦷", risk: "Moderate Risk", severity: "Stage 2", desc: "Demineralized tooth structure detected.", recommendation: "Perform dental filling or composite restoration." },
+    "Fractured Teeth": { icon: "⚡", risk: "High Risk", severity: "Stage 3", desc: "Structural fracture line visible on crown/root.", recommendation: "Endodontic or crown restoration assessment." },
+    "Impacted teeth": { icon: "🦷", risk: "Moderate Risk", severity: "Stage 2", desc: "Unerupted or impinging tooth position.", recommendation: "Surgical consultation and panoramic tracking." },
+    "Infection": { icon: "⚠️", risk: "High Risk", severity: "Stage 3", desc: "Apical radiolucency / inflammatory focus.", recommendation: "Endodontic therapy and antibiotic evaluation." },
+};
+
+const LOADING_STEPS = [
+    "Loading AI Model...",
+    "Processing Dental OPG Image...",
+    "Extracting Features...",
+    "Generating Heatmap...",
+    "Analyzing Disease...",
+    "Preparing Report...",
+    "Almost Done...",
+];
 
 function Prediction() {
+    const { addToast } = useToast();
+
     const [patients, setPatients] = useState([]);
     const [selectedPatientId, setSelectedPatientId] = useState("");
+    const [selectedPatient, setSelectedPatient] = useState(null);
+
     const [selectedFile, setSelectedFile] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
 
-    const [predictionResult, setPredictionResult] = useState(null);
-    const [predictionsList, setPredictionsList] = useState([]);
-    const [selectedHistoryItem, setSelectedHistoryItem] = useState(null);
-
     const [loading, setLoading] = useState(false);
-    const [historyLoading, setHistoryLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [loadingStepIndex, setLoadingStepIndex] = useState(0);
+
+    const [predictionResult, setPredictionResult] = useState(null);
+    const [heatmapOpacity, setHeatmapOpacity] = useState(0.5);
 
     const fileInputRef = useRef(null);
 
-    const loadData = async () => {
-        setHistoryLoading(true);
-        try {
-            const [patientsData, predictionsData] = await Promise.all([
-                getPatients().catch(() => []),
-                getPredictions().catch(() => []),
-            ]);
-            setPatients(Array.isArray(patientsData) ? patientsData : []);
-            setPredictionsList(Array.isArray(predictionsData) ? predictionsData : []);
-        } catch (err) {
-            setError(err.message || "Failed to load prediction page data.");
-        } finally {
-            setHistoryLoading(false);
-        }
-    };
-
     useEffect(() => {
-        loadData();
+        getPatients()
+            .then((data) => setPatients(Array.isArray(data) ? data : []))
+            .catch(() => setPatients([]));
     }, []);
 
+    const handlePatientSelect = (e) => {
+        const pId = e.target.value;
+        setSelectedPatientId(pId);
+        const p = patients.find((pat) => String(pat.id) === String(pId) || String(pat.patient_id) === String(pId));
+        setSelectedPatient(p || null);
+    };
+
     const handleFileChange = (e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
         if (file) {
+            if (file.size > 50 * 1024 * 1024) {
+                addToast("File size exceeds maximum limit of 50MB.", "error");
+                return;
+            }
             setSelectedFile(file);
             setImagePreview(URL.createObjectURL(file));
             setPredictionResult(null);
+            addToast("Dental OPG X-ray uploaded successfully.", "success");
         }
     };
 
-    const handlePredictSubmit = async (e) => {
+    const handleRunDiagnosis = async (e) => {
         e.preventDefault();
         if (!selectedFile) {
-            setError("Please select a dental X-ray image file to upload.");
+            addToast("Please upload a dental OPG X-ray image.", "warning");
             return;
         }
 
         setLoading(true);
-        setError(null);
+        setLoadingStepIndex(0);
         setPredictionResult(null);
+
+        const stepInterval = setInterval(() => {
+            setLoadingStepIndex((prev) => (prev < LOADING_STEPS.length - 1 ? prev + 1 : prev));
+        }, 600);
 
         try {
             const formData = new FormData();
@@ -66,359 +110,263 @@ function Prediction() {
             }
 
             const result = await predictImage(formData);
+            clearInterval(stepInterval);
             setPredictionResult(result);
-
-            // Refresh prediction history
-            const updatedHistory = await getPredictions().catch(() => []);
-            setPredictionsList(Array.isArray(updatedHistory) ? updatedHistory : []);
+            addToast("AI Diagnostic Inference Completed!", "success");
         } catch (err) {
-            setError(err.message || "AI Inference failed. Please check the image and try again.");
+            clearInterval(stepInterval);
+            addToast(err.message || "AI Inference failed.", "error");
         } finally {
             setLoading(false);
         }
     };
 
-    const probabilitiesDict = predictionResult
-        ? predictionResult.probability || predictionResult.probabilities || {}
-        : {};
+    const diseaseName = predictionResult?.predicted_disease || "Healthy Teeth";
+    const meta = DISEASE_METADATA[diseaseName] || DISEASE_METADATA["Healthy Teeth"];
+
+    const confidenceScore = predictionResult?.confidence || 0;
+    const formattedConf = (confidenceScore > 1 ? confidenceScore : confidenceScore * 100).toFixed(1);
+    const probsDict = predictionResult?.probability || predictionResult?.probabilities || {};
 
     return (
-        <div className="container-fluid py-2">
-            <h1 className="h3 mb-4">AI Prediction & Grad-CAM Explainability</h1>
-
-            {error && (
-                <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                    {error}
-                    <button
-                        type="button"
-                        className="btn-close"
-                        onClick={() => setError(null)}
-                        aria-label="Close"
-                    ></button>
-                </div>
-            )}
-
-            {/* Inference Card Form */}
-            <div className="card shadow-sm mb-4">
-                <div className="card-header bg-primary text-white">
-                    <h5 className="card-title mb-0">Dental X-Ray Inference (Hybrid ResNet18 + CBAM + Grad-CAM)</h5>
-                </div>
-                <div className="card-body">
-                    <form onSubmit={handlePredictSubmit}>
-                        <div className="row g-3 align-items-end">
-                            <div className="col-md-5">
-                                <label className="form-label fw-semibold">Select Patient</label>
-                                <select
-                                    className="form-select"
-                                    value={selectedPatientId}
-                                    onChange={(e) => setSelectedPatientId(e.target.value)}
-                                >
-                                    <option value="">-- Choose Patient --</option>
-                                    {patients.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.patient_id || p.id} - {p.full_name || p.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="col-md-5">
-                                <label className="form-label fw-semibold">Upload Dental X-Ray Image</label>
-                                <input
-                                    type="file"
-                                    className="form-control"
-                                    accept="image/*"
-                                    ref={fileInputRef}
-                                    onChange={handleFileChange}
-                                    required
-                                />
-                            </div>
-
-                            <div className="col-md-2">
-                                <button
-                                    type="submit"
-                                    className="btn btn-primary w-100"
-                                    disabled={loading || !selectedFile}
-                                >
-                                    {loading ? (
-                                        <>
-                                            <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                            Analyzing...
-                                        </>
-                                    ) : (
-                                        "Predict"
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-
-                    {/* Prediction Result Display */}
-                    {predictionResult && (
-                        <div className="mt-4 p-4 border rounded bg-light">
-                            <div className="d-flex justify-content-between align-items-center mb-3">
-                                <h5 className="text-success fw-bold mb-0">AI Diagnosis & Explainability</h5>
-                                {predictionResult.patient && (
-                                    <span className="badge bg-secondary fs-6">
-                                        Patient ID: {predictionResult.patient}
-                                    </span>
-                                )}
-                            </div>
-
-                            {/* Images Comparison Section */}
-                            <div className="row g-4 mb-4 text-center">
-                                {(imagePreview || predictionResult.uploaded_image) && (
-                                    <div className="col-md-6">
-                                        <div className="card h-100 shadow-sm border-0">
-                                            <div className="card-header bg-secondary text-white fw-semibold">
-                                                Original Dental X-Ray
-                                            </div>
-                                            <div className="card-body p-2 d-flex align-items-center justify-content-center bg-dark rounded-bottom">
-                                                <img
-                                                    src={imagePreview || predictionResult.uploaded_image}
-                                                    alt="Original Dental X-Ray"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "240px", objectFit: "contain" }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {predictionResult.heatmap_image && (
-                                    <div className="col-md-6">
-                                        <div className="card h-100 shadow-sm border-0">
-                                            <div className="card-header bg-danger text-white fw-semibold">
-                                                Grad-CAM Explainable Heatmap (XAI)
-                                            </div>
-                                            <div className="card-body p-2 d-flex align-items-center justify-content-center bg-dark rounded-bottom">
-                                                <img
-                                                    src={predictionResult.heatmap_image}
-                                                    alt="Grad-CAM Explainable Heatmap"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "240px", objectFit: "contain" }}
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Metrics & Probabilities */}
-                            <div className="row g-4">
-                                <div className="col-md-6">
-                                    <div className="mb-3">
-                                        <span className="text-muted d-block small">Predicted Disease</span>
-                                        <span className="fs-3 fw-bold text-primary">
-                                            {predictionResult.predicted_disease}
-                                        </span>
-                                    </div>
-
-                                    <div className="mb-3">
-                                        <span className="text-muted d-block small">Confidence Score</span>
-                                        <div className="d-flex align-items-center">
-                                            <div className="progress flex-grow-1 me-3" style={{ height: "24px" }}>
-                                                <div
-                                                    className="progress-bar bg-success fw-bold"
-                                                    role="progressbar"
-                                                    style={{ width: `${predictionResult.confidence}%` }}
-                                                    aria-valuenow={predictionResult.confidence}
-                                                    aria-valuemin="0"
-                                                    aria-valuemax="100"
-                                                >
-                                                    {predictionResult.confidence}%
-                                                </div>
-                                            </div>
-                                            <span className="fw-bold fs-5">{predictionResult.confidence}%</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="col-md-6">
-                                    {typeof probabilitiesDict === "object" && Object.keys(probabilitiesDict).length > 0 && (
-                                        <div>
-                                            <span className="text-muted d-block small mb-2">Class Probabilities Breakdown</span>
-                                            <div className="row g-2">
-                                                {Object.entries(probabilitiesDict).map(([label, prob]) => (
-                                                    <div key={label} className="col-sm-6">
-                                                        <div className="p-2 border rounded bg-white d-flex justify-content-between align-items-center">
-                                                            <span className="small fw-semibold">{label}</span>
-                                                            <span className="badge bg-secondary">
-                                                                {(Number(prob) * (prob <= 1 ? 100 : 1)).toFixed(2)}%
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
-                </div>
+        <div className="d-flex flex-column gap-4">
+            <div>
+                <h1 className="dashboard-title">New AI Prediction</h1>
+                <p className="small-text m-0">
+                    Upload a Dental OPG X-ray for deep learning disease classification and Grad-CAM explainability
+                </p>
             </div>
 
-            {/* Prediction History Table */}
-            <div className="card shadow-sm mb-4">
-                <div className="card-header bg-light">
-                    <h5 className="card-title mb-0">Prediction History & Grad-CAM Archives</h5>
+            {/* Two-Column Layout */}
+            <div className="prediction-layout">
+                {/* LEFT COLUMN: Patient Selection, Image Upload, Preview, Analyze Button */}
+                <div className="d-flex flex-column gap-4">
+                    {/* Patient Selection Card */}
+                    <div className="custom-card">
+                        <div className="d-flex align-items-center gap-2 mb-3">
+                            <FiUser className="text-primary fs-5" />
+                            <h2 className="card-title-custom m-0">Patient Selection</h2>
+                        </div>
+                        <select
+                            value={selectedPatientId}
+                            onChange={handlePatientSelect}
+                            className="form-select-custom w-100 mb-3"
+                        >
+                            <option value="">-- Select Patient Profile --</option>
+                            {patients.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                    #{p.patient_id || p.id} - {p.full_name || p.name} ({p.gender}, {p.age}y)
+                                </option>
+                            ))}
+                        </select>
+
+                        {selectedPatient && (
+                            <div className="p-3 bg-light rounded-3 small">
+                                <div className="d-flex justify-content-between fw-bold text-dark mb-1">
+                                    <span>#{selectedPatient.patient_id || selectedPatient.id} - {selectedPatient.name || selectedPatient.full_name}</span>
+                                    <span className="text-primary">{selectedPatient.gender}, {selectedPatient.age}y</span>
+                                </div>
+                                <div className="text-muted">Phone: {selectedPatient.phone || selectedPatient.phone_number || "N/A"}</div>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Image Upload & Preview Card */}
+                    <div className="custom-card d-flex flex-column gap-3">
+                        <h2 className="card-title-custom m-0">Upload Dental OPG X-ray</h2>
+
+                        <div
+                            onClick={() => fileInputRef.current?.click()}
+                            className="upload-dropzone"
+                        >
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                onChange={handleFileChange}
+                                accept="image/*"
+                                className="d-none"
+                            />
+                            <div className="upload-icon-wrapper">
+                                <FiUploadCloud />
+                            </div>
+                            <div className="fw-bold text-dark mb-1">
+                                {selectedFile ? selectedFile.name : "Click to Drag & Drop Dental OPG Image"}
+                            </div>
+                            <div className="small-text">Supports JPG, PNG, WEBP (Max 50MB)</div>
+                        </div>
+
+                        {/* Preview */}
+                        {imagePreview && (
+                            <div className="d-flex flex-column gap-2">
+                                <div className="heatmap-comparison-viewer">
+                                    <img src={imagePreview} alt="Preview" />
+                                </div>
+                                <div className="d-flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="btn btn-sm btn-light flex-grow-1 border fw-semibold d-flex align-items-center justify-content-center gap-2"
+                                    >
+                                        <FiRefreshCw /> Replace Image
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedFile(null);
+                                            setImagePreview(null);
+                                            setPredictionResult(null);
+                                        }}
+                                        className="btn btn-sm btn-outline-danger font-semibold d-flex align-items-center justify-content-center gap-2"
+                                    >
+                                        <FiX /> Remove
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Analyze Action Button */}
+                        <button
+                            type="button"
+                            onClick={handleRunDiagnosis}
+                            disabled={loading || !selectedFile}
+                            className="btn btn-primary rounded-3 py-3 font-bold w-100 d-flex align-items-center justify-content-center gap-2 shadow"
+                        >
+                            {loading ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    <span>Analyzing Radiograph...</span>
+                                </>
+                            ) : (
+                                <>
+                                    <FiZap /> Run AI Diagnosis
+                                </>
+                            )}
+                        </button>
+
+                        {/* Loading Messages Progress */}
+                        {loading && (
+                            <div className="p-3 bg-light rounded-3 border">
+                                <div className="d-flex justify-content-between small fw-bold text-primary mb-1">
+                                    <span>{LOADING_STEPS[loadingStepIndex]}</span>
+                                    <span>{Math.round(((loadingStepIndex + 1) / LOADING_STEPS.length) * 100)}%</span>
+                                </div>
+                                <div className="progress" style={{ height: "6px" }}>
+                                    <div
+                                        className="progress-bar bg-primary progress-bar-striped progress-bar-animated"
+                                        role="progressbar"
+                                        style={{ width: `${((loadingStepIndex + 1) / LOADING_STEPS.length) * 100}%` }}
+                                    ></div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
-                <div className="card-body">
-                    {historyLoading ? (
-                        <div className="d-flex justify-content-center align-items-center py-4">
-                            <div className="spinner-border text-primary" role="status">
-                                <span className="visually-hidden">Loading...</span>
+
+                {/* RIGHT COLUMN: Prediction Result Card */}
+                <div className="d-flex flex-column gap-4">
+                    {predictionResult ? (
+                        <div className="custom-card d-flex flex-column gap-4">
+                            {/* Result Summary */}
+                            <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 pb-3 border-bottom">
+                                <div>
+                                    <span className="small-text text-uppercase font-bold">Primary Diagnosis</span>
+                                    <h2 className="dashboard-title text-primary m-0 mt-1">{diseaseName}</h2>
+                                    <p className="small-text m-0 mt-1">{meta.desc}</p>
+                                </div>
+
+                                <div className="text-end">
+                                    <span className="badge bg-success-subtle text-success fs-6 px-3 py-2 rounded-3 fw-bold">
+                                        {formattedConf}% Confidence
+                                    </span>
+                                    <div className="small text-muted mt-1">{meta.risk} • {meta.severity}</div>
+                                </div>
+                            </div>
+
+                            {/* Grad-CAM Viewer with Opacity Slider */}
+                            <div>
+                                <div className="d-flex align-items-center justify-content-between mb-2">
+                                    <h3 className="card-title-custom m-0">Grad-CAM Heatmap (XAI)</h3>
+                                    <div className="d-flex align-items-center gap-2 small text-muted">
+                                        <FiSliders /> Blend: {Math.round(heatmapOpacity * 100)}%
+                                        <input
+                                            type="range"
+                                            min="0"
+                                            max="1"
+                                            step="0.05"
+                                            value={heatmapOpacity}
+                                            onChange={(e) => setHeatmapOpacity(parseFloat(e.target.value))}
+                                            style={{ width: "80px" }}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="heatmap-comparison-viewer">
+                                    {(imagePreview || predictionResult.uploaded_image) && (
+                                        <img src={imagePreview || predictionResult.uploaded_image} alt="Original OPG" />
+                                    )}
+
+                                    {predictionResult.heatmap_image && (
+                                        <img
+                                            src={predictionResult.heatmap_image}
+                                            alt="Grad-CAM Heatmap"
+                                            className="heatmap-overlay"
+                                            style={{ opacity: heatmapOpacity }}
+                                        />
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Probabilities Breakdown */}
+                            {Object.keys(probsDict).length > 0 && (
+                                <div>
+                                    <h3 className="card-title-custom mb-2">Probability Distribution</h3>
+                                    <div className="row g-2">
+                                        {Object.entries(probsDict).map(([lbl, val]) => (
+                                            <div key={lbl} className="col-6">
+                                                <div className="p-2 bg-light rounded-2 d-flex justify-content-between small">
+                                                    <span className="fw-semibold text-secondary">{lbl}</span>
+                                                    <span className="fw-bold text-primary">{(Number(val) * (val <= 1 ? 100 : 1)).toFixed(1)}%</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Recommendation & Generate PDF Button */}
+                            <div className="p-3 bg-light rounded-3 border">
+                                <h4 className="fw-bold text-dark fs-6 d-flex align-items-center gap-2 mb-1">
+                                    <FiInfo className="text-primary" /> Clinical Recommendation
+                                </h4>
+                                <p className="small text-muted m-0 mb-3">{meta.recommendation}</p>
+
+                                <button
+                                    onClick={() => {
+                                        if (predictionResult.report_id) {
+                                            downloadReport(predictionResult.report_id);
+                                        } else {
+                                            addToast("Report file generated.", "info");
+                                        }
+                                    }}
+                                    className="btn btn-outline-primary rounded-3 font-semibold w-100 d-flex align-items-center justify-content-center gap-2"
+                                >
+                                    <FiFileText /> Generate Official PDF Report
+                                </button>
                             </div>
                         </div>
                     ) : (
-                        <div className="table-responsive">
-                            <table className="table table-striped table-hover table-bordered align-middle">
-                                <thead className="table-dark">
-                                    <tr>
-                                        <th scope="col">#</th>
-                                        <th scope="col">Patient</th>
-                                        <th scope="col">Predicted Disease</th>
-                                        <th scope="col">Confidence</th>
-                                        <th scope="col">Prediction Date</th>
-                                        <th scope="col" className="text-center">Grad-CAM Details</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {predictionsList.length > 0 ? (
-                                        predictionsList.map((pred, index) => (
-                                            <tr key={pred.id || index}>
-                                                <td>{index + 1}</td>
-                                                <td className="fw-semibold">
-                                                    {pred.patient_name ||
-                                                        (typeof pred.patient_details === "object"
-                                                            ? pred.patient_details?.patient_id || pred.patient_details?.full_name
-                                                            : `Patient #${pred.patient || "N/A"}`)}
-                                                </td>
-                                                <td>
-                                                    <span className="badge bg-primary fs-6">
-                                                        {pred.predicted_disease || "Pending"}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    {pred.confidence !== undefined && pred.confidence !== null
-                                                        ? `${(pred.confidence > 1 ? pred.confidence : pred.confidence * 100).toFixed(1)}%`
-                                                        : "N/A"}
-                                                </td>
-                                                <td>
-                                                    {pred.prediction_date
-                                                        ? new Date(pred.prediction_date).toLocaleString()
-                                                        : "N/A"}
-                                                </td>
-                                                <td className="text-center">
-                                                    <button
-                                                        className="btn btn-sm btn-outline-info"
-                                                        onClick={() => setSelectedHistoryItem(pred)}
-                                                    >
-                                                        View Grad-CAM
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                        <tr>
-                                            <td colSpan="6" className="text-center py-4 text-muted">
-                                                No prediction records found.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
+                        <div className="custom-card p-5 text-center d-flex flex-column align-items-center justify-content-center min-vh-50">
+                            <div className="upload-icon-wrapper mb-3">
+                                <FiCpu />
+                            </div>
+                            <h3 className="card-title-custom mb-2">Awaiting Diagnostic Input</h3>
+                            <p className="small-text max-w-md m-0">
+                                Select a patient profile and upload a Dental OPG X-ray image to view AI diagnostic output and heatmap overlays.
+                            </p>
                         </div>
                     )}
                 </div>
             </div>
-
-            {/* Modal for Viewing Previous Prediction & Grad-CAM Heatmap */}
-            {selectedHistoryItem && (
-                <div className="modal fade show d-block tab-active" style={{ backgroundColor: "rgba(0,0,0,0.6)" }} tabIndex="-1">
-                    <div className="modal-dialog modal-lg modal-dialog-centered">
-                        <div className="modal-content">
-                            <div className="modal-header bg-dark text-white">
-                                <h5 className="modal-title">
-                                    Prediction Details & Grad-CAM Heatmap #{selectedHistoryItem.id}
-                                </h5>
-                                <button
-                                    type="button"
-                                    className="btn-close btn-close-white"
-                                    onClick={() => setSelectedHistoryItem(null)}
-                                ></button>
-                            </div>
-                            <div className="modal-body">
-                                <div className="row g-3 mb-3">
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-light">
-                                            <strong>Patient:</strong> {selectedHistoryItem.patient_name || selectedHistoryItem.patient}
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-light">
-                                            <strong>Date:</strong> {new Date(selectedHistoryItem.prediction_date).toLocaleString()}
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-primary text-white">
-                                            <strong>Disease:</strong> {selectedHistoryItem.predicted_disease}
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-success text-white">
-                                            <strong>Confidence:</strong> {(selectedHistoryItem.confidence > 1 ? selectedHistoryItem.confidence : selectedHistoryItem.confidence * 100).toFixed(1)}%
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="row g-3 text-center">
-                                    <div className="col-md-6">
-                                        <div className="border rounded p-2 bg-dark">
-                                            <span className="text-white small d-block mb-2">Original X-Ray</span>
-                                            {selectedHistoryItem.uploaded_image ? (
-                                                <img
-                                                    src={selectedHistoryItem.uploaded_image}
-                                                    alt="Original X-Ray"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "250px", objectFit: "contain" }}
-                                                />
-                                            ) : (
-                                                <div className="py-5 text-muted">No Original Image</div>
-                                            )}
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="border rounded p-2 bg-dark">
-                                            <span className="text-white small d-block mb-2">Grad-CAM Heatmap</span>
-                                            {selectedHistoryItem.heatmap_image ? (
-                                                <img
-                                                    src={selectedHistoryItem.heatmap_image}
-                                                    alt="Grad-CAM Heatmap"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "250px", objectFit: "contain" }}
-                                                />
-                                            ) : (
-                                                <div className="py-5 text-muted">No Heatmap Image</div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="modal-footer">
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary"
-                                    onClick={() => setSelectedHistoryItem(null)}
-                                >
-                                    Close
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     );
 }

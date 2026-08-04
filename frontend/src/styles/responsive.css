@@ -1,0 +1,36 @@
+@media (max-width: 991px) {
+  #main-wrapper {
+    margin-left: var(--sidebar-collapsed-width);
+  }
+  .app-navbar {
+    left: var(--sidebar-collapsed-width);
+    padding: 0 16px;
+  }
+  .navbar-center {
+    display: none;
+  }
+  .gpu-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  #content-area {
+    padding: 20px 16px;
+  }
+  .dashboard-title {
+    font-size: 22px;
+  }
+  .navbar-right {
+    gap: 8px;
+  }
+  .doctor-info {
+    display: none;
+  }
+}
+
+@media (max-width: 576px) {
+  #content-area {
+    padding: 16px 12px;
+  }
+}

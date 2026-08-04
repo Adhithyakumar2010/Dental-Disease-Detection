@@ -1,30 +1,45 @@
 import { useState, useEffect, useCallback } from "react";
-import PatientForm from "../components/PatientForm";
-import PatientTable from "../components/PatientTable";
-import PatientModal from "../components/PatientModal";
-import DeleteConfirmationModal from "../components/DeleteConfirmationModal";
+import {
+    FiUsers,
+    FiPlus,
+    FiSearch,
+    FiPhone,
+    FiMapPin,
+    FiEdit2,
+    FiTrash2,
+    FiCpu,
+    FiEye,
+    FiFilter,
+} from "react-icons/fi";
+import { useNavigate } from "react-router-dom";
 import {
     getPatients,
     createPatient,
     updatePatient,
     deletePatient,
 } from "../services/patientService";
+import PatientForm from "../components/PatientForm";
+import PatientModal from "../components/PatientModal";
+import DeleteConfirmationModal from "../components/DeleteConfirmationModal";
+import { useToast } from "../components/ui/ToastContext";
 
 function Patients() {
+    const { addToast } = useToast();
+    const navigate = useNavigate();
+
     const [patients, setPatients] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
-    const [currentPage, setCurrentPage] = useState(1);
+    const [genderFilter, setGenderFilter] = useState("ALL");
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingPatient, setEditingPatient] = useState(null);
     const [viewingPatient, setViewingPatient] = useState(null);
     const [deletingPatient, setDeletingPatient] = useState(null);
 
-    const itemsPerPage = 5;
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 8;
 
-    // Helper to format backend records for frontend components
     const normalizePatient = (patient) => ({
         ...patient,
         name: patient.full_name || patient.name || "",
@@ -33,58 +48,52 @@ function Patients() {
 
     const fetchPatientsList = useCallback(async () => {
         setLoading(true);
-        setError(null);
         try {
             const data = await getPatients();
             const normalizedList = Array.isArray(data) ? data.map(normalizePatient) : [];
             setPatients(normalizedList);
         } catch (err) {
-            setError(err.message || "Failed to fetch patients from server.");
+            addToast(err.message || "Failed to fetch patients.", "error");
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [addToast]);
 
     useEffect(() => {
         fetchPatientsList();
     }, [fetchPatientsList]);
 
-    // Search filtering (Patient ID or Name)
     const filteredPatients = patients.filter((patient) => {
         const term = searchTerm.toLowerCase().trim();
-        if (!term) return true;
-        return (
+        const matchesTerm =
+            !term ||
             (patient.patient_id && patient.patient_id.toLowerCase().includes(term)) ||
-            (patient.name && patient.name.toLowerCase().includes(term))
-        );
+            (patient.name && patient.name.toLowerCase().includes(term)) ||
+            (patient.phone && patient.phone.toLowerCase().includes(term));
+
+        const matchesGender = genderFilter === "ALL" || (patient.gender && patient.gender.toLowerCase() === genderFilter.toLowerCase());
+
+        return matchesTerm && matchesGender;
     });
 
-    // Pagination logic
     const totalPages = Math.ceil(filteredPatients.length / itemsPerPage) || 1;
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const paginatedPatients = filteredPatients.slice(startIndex, startIndex + itemsPerPage);
+    const paginatedPatients = filteredPatients.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
-    const handleSearchChange = (e) => {
-        setSearchTerm(e.target.value);
-        setCurrentPage(1);
-    };
-
-    // Open Add Patient Form
     const handleAddClick = () => {
         setEditingPatient(null);
         setIsFormOpen(true);
     };
 
-    // Open Edit Patient Form
     const handleEditClick = (patient) => {
         setEditingPatient(patient);
         setIsFormOpen(true);
     };
 
-    // Save Patient (Add or Edit) via Backend API
     const handleSavePatient = async (formData) => {
         setLoading(true);
-        setError(null);
         try {
             const payload = {
                 patient_id: formData.id || formData.patient_id,
@@ -97,146 +106,202 @@ function Patients() {
 
             if (editingPatient && editingPatient.id) {
                 await updatePatient(editingPatient.id, payload);
+                addToast("Patient profile updated successfully.", "success");
             } else {
                 await createPatient(payload);
+                addToast("New patient registered successfully.", "success");
             }
 
             setIsFormOpen(false);
             setEditingPatient(null);
             await fetchPatientsList();
         } catch (err) {
-            setError(err.message || "Failed to save patient. Please check input values.");
+            addToast(err.message || "Failed to save patient.", "error");
         } finally {
             setLoading(false);
         }
     };
 
-    // View Patient Details
-    const handleViewClick = (patient) => {
-        setViewingPatient(patient);
-    };
-
-    // Open Delete Confirmation
-    const handleDeleteClick = (patient) => {
-        setDeletingPatient(patient);
-    };
-
-    // Confirm Delete Patient via Backend API
     const handleConfirmDelete = async () => {
         if (!deletingPatient || !deletingPatient.id) return;
         setLoading(true);
-        setError(null);
         try {
             await deletePatient(deletingPatient.id);
+            addToast("Patient profile deleted.", "info");
             setDeletingPatient(null);
             await fetchPatientsList();
         } catch (err) {
-            setError(err.message || "Failed to delete patient.");
+            addToast(err.message || "Failed to delete patient.", "error");
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="container-fluid py-2">
-            <div className="d-flex justify-content-between align-items-center mb-4">
-                <h1 className="h3 mb-0">Patients</h1>
-                <button type="button" className="btn btn-primary" onClick={handleAddClick}>
-                    + Add Patient
+        <div className="d-flex flex-column gap-4">
+            {/* Top: Title & Right Add Patient Button */}
+            <div className="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div>
+                    <h1 className="dashboard-title m-0">Patient Directory</h1>
+                    <span className="small-text">Manage patient records and medical histories</span>
+                </div>
+                <button
+                    onClick={handleAddClick}
+                    className="btn btn-primary rounded-3 px-4 py-2 fw-semibold d-flex align-items-center gap-2 shadow-sm"
+                >
+                    <FiPlus /> Add Patient
                 </button>
             </div>
 
-            {error && (
-                <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                    {error}
-                    <button
-                        type="button"
-                        className="btn-close"
-                        onClick={() => setError(null)}
-                        aria-label="Close"
-                    ></button>
+            {/* Toolbar: Filters & Right-Aligned Search Bar */}
+            <div className="custom-card p-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div className="d-flex align-items-center gap-3">
+                    <span className="small-text fw-semibold">
+                        Showing {filteredPatients.length} Registered Patients
+                    </span>
+                    <div className="d-flex align-items-center gap-2 ms-2">
+                        <FiFilter className="text-muted" />
+                        <select
+                            value={genderFilter}
+                            onChange={(e) => {
+                                setGenderFilter(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            className="form-select-custom py-1 px-3"
+                            style={{ height: "36px", fontSize: "13px" }}
+                        >
+                            <option value="ALL">All Genders</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
                 </div>
-            )}
 
-            <div className="card shadow-sm mb-4">
-                <div className="card-body">
-                    <div className="row g-3 mb-3 align-items-center">
-                        <div className="col-md-6 col-lg-4">
-                            <div className="input-group">
-                                <span className="input-group-text bg-light text-muted">
-                                    Search
-                                </span>
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    placeholder="Search by Patient ID or Name..."
-                                    value={searchTerm}
-                                    onChange={handleSearchChange}
-                                />
-                            </div>
+                <div className="navbar-search patient-search-box">
+                    <FiSearch className="navbar-search-icon" />
+                    <input
+                        type="text"
+                        placeholder="Search patient name, ID, phone..."
+                        value={searchTerm}
+                        onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            setCurrentPage(1);
+                        }}
+                    />
+                </div>
+            </div>
+
+            {/* Below: Professional Bootstrap Table */}
+            <div className="custom-table-responsive">
+                <div className="table-responsive">
+                    <table className="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Patient ID</th>
+                                <th>Patient Name</th>
+                                <th>Age / Gender</th>
+                                <th>Contact Phone</th>
+                                <th>Address</th>
+                                <th className="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="6" className="text-center py-4 text-muted">
+                                        Loading patient directory...
+                                    </td>
+                                </tr>
+                            ) : paginatedPatients.length > 0 ? (
+                                paginatedPatients.map((patient) => (
+                                    <tr key={patient.id}>
+                                        <td className="fw-mono fw-bold text-primary">
+                                            #{patient.patient_id || patient.id}
+                                        </td>
+                                        <td>
+                                            <div className="d-flex align-items-center gap-3">
+                                                <div className="patient-avatar-circle">
+                                                    {(patient.name || "P")[0].toUpperCase()}
+                                                </div>
+                                                <div className="fw-bold">{patient.name}</div>
+                                            </div>
+                                        </td>
+                                        <td>{patient.age} yrs / {patient.gender}</td>
+                                        <td>
+                                            <div className="d-flex align-items-center gap-2 text-muted">
+                                                <FiPhone /> {patient.phone || "N/A"}
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <div className="d-flex align-items-center gap-2 text-muted">
+                                                <FiMapPin /> {patient.address || "N/A"}
+                                            </div>
+                                        </td>
+                                        <td className="text-center">
+                                            <button
+                                                onClick={() => setViewingPatient(patient)}
+                                                className="table-action-btn"
+                                                title="View Profile"
+                                            >
+                                                <FiEye />
+                                            </button>
+                                            <button
+                                                onClick={() => handleEditClick(patient)}
+                                                className="table-action-btn text-primary"
+                                                title="Edit Patient"
+                                            >
+                                                <FiEdit2 />
+                                            </button>
+                                            <button
+                                                onClick={() => setDeletingPatient(patient)}
+                                                className="table-action-btn text-danger"
+                                                title="Delete Patient"
+                                            >
+                                                <FiTrash2 />
+                                            </button>
+                                            <button
+                                                onClick={() => navigate("/prediction")}
+                                                className="btn btn-sm btn-outline-primary rounded-2 ms-2 fw-semibold"
+                                            >
+                                                <FiCpu /> Predict
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan="6" className="text-center py-4 text-muted">
+                                        No patient records found.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Pagination Bottom Right */}
+                {totalPages > 1 && (
+                    <div className="p-3 border-top d-flex align-items-center justify-content-between text-muted small">
+                        <span>Page {currentPage} of {totalPages}</span>
+                        <div className="d-flex gap-2">
+                            <button
+                                disabled={currentPage === 1}
+                                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                                className="btn btn-sm btn-outline-secondary rounded-2"
+                            >
+                                Previous
+                            </button>
+                            <button
+                                disabled={currentPage === totalPages}
+                                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                                className="btn btn-sm btn-outline-secondary rounded-2"
+                            >
+                                Next
+                            </button>
                         </div>
                     </div>
-
-                    {loading ? (
-                        <div className="d-flex justify-content-center align-items-center py-5">
-                            <div className="spinner-border text-primary" role="status">
-                                <span className="visually-hidden">Loading...</span>
-                            </div>
-                        </div>
-                    ) : (
-                        <>
-                            <PatientTable
-                                patients={paginatedPatients}
-                                onView={handleViewClick}
-                                onEdit={handleEditClick}
-                                onDelete={handleDeleteClick}
-                            />
-
-                            {totalPages > 1 && (
-                                <div className="d-flex justify-content-between align-items-center mt-3">
-                                    <span className="text-muted small">
-                                        Showing {startIndex + 1} to{" "}
-                                        {Math.min(startIndex + itemsPerPage, filteredPatients.length)} of{" "}
-                                        {filteredPatients.length} patients
-                                    </span>
-                                    <nav aria-label="Patient table pagination">
-                                        <ul className="pagination pagination-sm mb-0">
-                                            <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
-                                                <button
-                                                    className="page-link"
-                                                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                                                >
-                                                    Previous
-                                                </button>
-                                            </li>
-                                            {Array.from({ length: totalPages }, (_, index) => (
-                                                <li
-                                                    key={index + 1}
-                                                    className={`page-item ${currentPage === index + 1 ? "active" : ""}`}
-                                                >
-                                                    <button
-                                                        className="page-link"
-                                                        onClick={() => setCurrentPage(index + 1)}
-                                                    >
-                                                        {index + 1}
-                                                    </button>
-                                                </li>
-                                            ))}
-                                            <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
-                                                <button
-                                                    className="page-link"
-                                                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                                                >
-                                                    Next
-                                                </button>
-                                            </li>
-                                        </ul>
-                                    </nav>
-                                </div>
-                            )}
-                        </>
-                    )}
-                </div>
+                )}
             </div>
 
             {/* Modals */}

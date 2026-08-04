@@ -1,30 +1,36 @@
-# 🦷 Dental Disease Detection System
+# Dental Disease Detection AI Platform 🦷⚡
 
-An end-to-end, production-ready AI clinical platform for automated **Dental OPG X-Ray Disease Classification**, **Grad-CAM Explainable AI (XAI) Heatmap Visualization**, and **Professional PDF Diagnostic Report Generation**.
+A clinical-grade Dental Disease Detection web application powered by Deep Learning (**Hybrid ResNet18 + CBAM**), Explainable AI (**Grad-CAM**), **Django REST Framework**, and **React.js**.
 
 ---
 
-## 🚀 Key Features
+## 🌟 Project Overview
 
-- 🏥 **Patient Management System**: Complete CRUD interface for registering and managing patient records.
-- 🔬 **Hybrid ResNet18 + CBAM AI Inference**: Deep learning classification model incorporating Convolutional Block Attention Modules (CBAM) for enhanced feature attention.
-- 🎨 **Grad-CAM Explainable AI (XAI)**: Generates visual heatmaps highlighting exact anatomical regions contributing to disease predictions.
-- 📄 **Professional PDF Reports**: Automated clinical report generation using ReportLab, containing patient info, diagnostic findings, confidence scores, probability distributions, original X-rays, and Grad-CAM heatmaps.
-- 📊 **Analytics Dashboard**: Interactive Chart.js data visualizations (Pie, Line, and Bar charts) summarizing disease frequency, prediction trends, and report generation statistics.
-- 🐳 **Production-Ready Docker Infrastructure**: Multi-container containerization powered by Nginx, Gunicorn, Django REST Framework, React, and PostgreSQL.
+The **Dental Disease Detection AI** platform assists dental clinicians and radiologists by performing automated diagnostic inference on Dental Panoramic (OPG) X-rays. It classifies images into 6 disease categories, calculates precision confidence scores, generates visual Grad-CAM attention heatmaps, compiles PDF diagnostic reports, and displays real-time analytics.
+
+---
+
+## ✨ Features
+
+- 🏥 **Patient Management**: Complete CRUD records with search, sorting, and pagination.
+- ⚡ **AI Diagnostic Inference**: Automated PyTorch inference powered by a pre-trained **Hybrid ResNet18 + CBAM** model.
+- 🔍 **Grad-CAM Explainability (XAI)**: Generates localized attention heatmaps highlighting region-of-interest diagnostic evidence on dental X-rays.
+- 📄 **PDF Report Generation**: Automatic generation of A4 PDF reports summarizing patient details, predictions, disease probability distributions, and heatmaps via **ReportLab**.
+- 📊 **Analytics Dashboard**: Interactive Chart.js visualizations (Pie, Line, and Bar charts) tracking disease distribution, prediction frequency trends, average model confidence, and report generation statistics.
+- 🐳 **Production Deployment**: Containerized with Docker Compose using **Gunicorn** and **Nginx**.
 
 ---
 
 ## 🛠️ Technology Stack
 
-| Component | Approved Technologies |
-|---|---|
+| Layer | Technology |
+| :--- | :--- |
 | **Frontend** | React.js, Bootstrap 5, React Router, Chart.js |
-| **Backend** | Django, Django REST Framework, Gunicorn |
-| **Database** | PostgreSQL |
-| **AI / Machine Learning** | PyTorch, Hybrid ResNet18, CBAM, OpenCV, NumPy |
-| **Reporting** | ReportLab |
-| **Deployment** | Docker, Docker Compose, Nginx |
+| **Backend** | Django, Django REST Framework |
+| **Database** | PostgreSQL (SQLite local fallback) |
+| **AI / ML** | PyTorch, Hybrid ResNet18, CBAM, OpenCV, NumPy |
+| **PDF Engine** | ReportLab |
+| **Deployment** | Docker, Docker Compose, Gunicorn, Nginx |
 
 ---
 
@@ -34,121 +40,105 @@ An end-to-end, production-ready AI clinical platform for automated **Dental OPG 
 Dental-Disease-Detection/
 ├── backend/
 │   ├── ai/
-│   │   ├── models/resnet_cbam.py
-│   │   ├── weights/hybrid_resnet_cbam.pth
-│   │   ├── gradcam.py
-│   │   ├── heatmap.py
-│   │   ├── labels.py
-│   │   ├── predict.py
-│   │   ├── preprocessing.py
+│   │   ├── models/
+│   │   │   └── resnet_cbam.py
+│   │   ├── inference/
+│   │   │   ├── predict.py
+│   │   │   ├── preprocessing.py
+│   │   │   └── labels.py
+│   │   ├── explainability/
+│   │   │   ├── gradcam.py
+│   │   │   └── heatmap.py
+│   │   ├── weights/
+│   │   │   └── hybrid_resnet_cbam.pth
 │   │   └── utils.py
-│   ├── config/ (Django settings, urls, wsgi)
-│   ├── dashboard/ (Analytics services & endpoints)
-│   ├── patients/ (Patient models & ViewSets)
-│   ├── predictions/ (Prediction inference API)
-│   ├── reports/ (ReportLab PDF generator & ViewSets)
-│   ├── Dockerfile
-│   ├── gunicorn.conf.py
+│   ├── patients/
+│   ├── predictions/
+│   ├── reports/
+│   ├── dashboard/
+│   ├── media/
+│   │   ├── uploads/
+│   │   ├── heatmaps/
+│   │   └── reports/
+│   ├── manage.py
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/ (Navbar, Sidebar, Layout, AnalyticsCharts)
-│   │   ├── pages/ (Dashboard, Patients, Prediction, Reports, Analytics)
-│   │   ├── services/ (API service clients)
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── Dockerfile
+│   │   ├── components/
+│   │   │   ├── layout/
+│   │   │   │   ├── Sidebar.jsx
+│   │   │   │   └── Navbar.jsx
+│   │   │   ├── cards/
+│   │   │   │   ├── PatientCard.jsx
+│   │   │   │   ├── PredictionCard.jsx
+│   │   │   │   └── ReportCard.jsx
+│   │   │   ├── charts/
+│   │   │   │   ├── PieChart.jsx
+│   │   │   │   ├── LineChart.jsx
+│   │   │   │   └── BarChart.jsx
+│   │   │   └── tables/
+│   │   │       ├── PatientTable.jsx
+│   │   │       ├── PredictionTable.jsx
+│   │   │       └── ReportTable.jsx
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Patients.jsx
+│   │   │   ├── Prediction.jsx
+│   │   │   ├── PredictionHistory.jsx
+│   │   │   ├── Reports.jsx
+│   │   │   └── Analytics.jsx
+│   │   └── services/
 │   └── package.json
-├── training/
-│   ├── checkpoints/ (hybrid_resnet_cbam.pth)
-│   ├── logs/ (training & evaluation JSON logs)
-│   ├── train.py
-│   └── evaluate.py
 ├── data/
-│   ├── train/ (BDC-BDR, Caries, Fractured Teeth, Healthy Teeth, Impacted teeth, Infection)
+│   ├── train/
 │   ├── val/
 │   └── test/
 ├── docker-compose.yml
+├── Dockerfile
 ├── nginx.conf
-├── .env.example
 └── README.md
 ```
 
 ---
 
-## ⚡ Quick Start & Development Setup
+## ⚡ AI Workflow Pipeline
 
-### 1. Environment Configuration
-Create a `.env` file in the root directory:
-```bash
-cp .env.example .env
-```
-
-### 2. Local Backend Setup
-```bash
-cd backend
-python -m venv venv
-venv\Scripts\activate  # On Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 127.0.0.1:8000
-```
-
-### 3. Local Frontend Setup
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Visit the application locally at **`http://127.0.0.1:5173/`**.
+1. **Input**: Dental OPG X-ray uploaded via React interface.
+2. **Preprocessing**: OpenCV resizes image to `224x224`, normalizes pixel tensors via ImageNet mean/std.
+3. **Inference**: Loaded PyTorch `ResNet18_CBAM` model computes raw logit tensor.
+4. **Softmax**: Converts logits into 6-class probability distribution.
+5. **Grad-CAM**: Computes backpropagated feature map gradients at layer `cbam4` to extract heatmaps.
+6. **Overlay**: OpenCV overlays colored JET colormap heatmap onto original image.
+7. **ReportLab**: PDF report compiled dynamically and stored under `media/reports/`.
 
 ---
 
-## 🐳 Production Deployment (Docker Compose)
+## 🔌 REST API Endpoints
 
-To launch the complete containerized application stack (Nginx + React + Gunicorn + Django + PostgreSQL):
+- `GET /api/patients/` - List patients
+- `POST /api/patients/` - Register new patient
+- `POST /api/predictions/predict/` - Execute AI inference & Grad-CAM heatmap
+- `GET /api/predictions/` - List prediction history
+- `GET /api/reports/` - List reports
+- `GET /api/reports/{id}/download/` - Download PDF report
+- `GET /api/dashboard/analytics/` - Retrieve analytical metrics
+
+---
+
+## 🐳 Docker Deployment Guide
+
+To run the complete production environment using Docker Compose:
 
 ```bash
-docker compose up --build -d
+docker-compose up --build
 ```
 
-### Production Services
-
-- **Web Application**: `http://localhost/`
-- **Django REST API**: `http://localhost/api/`
-- **Django Admin Panel**: `http://localhost/admin/`
-
-To stop the services:
-```bash
-docker compose down
-```
+Access services:
+- **Frontend SPA**: `http://localhost:80`
+- **Django REST API**: `http://localhost:8000/api/`
 
 ---
 
-## 📡 REST API Endpoints
+## 📄 License
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/patients/` | List all patients |
-| `POST` | `/api/patients/` | Create a new patient record |
-| `POST` | `/api/predict/` | Upload X-ray, perform AI inference & Grad-CAM |
-| `GET` | `/api/predictions/` | List prediction history |
-| `GET` | `/api/reports/` | List clinical PDF reports |
-| `GET` | `/api/reports/{id}/download/` | Download diagnostic PDF report |
-| `GET` | `/api/dashboard/analytics/` | Retrieve Chart.js analytics statistics |
-
----
-
-## 🧬 AI Model & Explainability Pipeline
-
-1. **Preprocessing**: Input Dental OPG X-ray images are loaded, converted to RGB, resized to `(224, 224)`, and normalized using ImageNet statistics.
-2. **Inference**: High-level features pass through `ResNet18_CBAM` with Spatial and Channel Attention modules.
-3. **Grad-CAM**: Backpropagates class activations to extract feature maps from `layer4`/`cbam4`, applying OpenCV `JET` colormap to generate an overlay heatmap.
-4. **Report & Archive**: Results, confidence percentages, probability distributions, heatmaps, and downloadable PDFs are saved to PostgreSQL.
-
----
-
-## 📄 License & Contributors
-
-This project is licensed under the MIT License. Developed for clinical dental diagnostic support.
+This project is open-source under the MIT License.

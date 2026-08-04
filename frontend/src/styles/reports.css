@@ -1,1 +1,13 @@
-/* Reports specific styles */
+.report-preview-modal {
+  max-width: 800px;
+  border-radius: var(--card-radius);
+}
+
+.report-header-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--primary-color);
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+}

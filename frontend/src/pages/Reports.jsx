@@ -1,348 +1,207 @@
 import { useState, useEffect, useMemo } from "react";
+import {
+    FiDownload,
+    FiPrinter,
+    FiSearch,
+    FiEye,
+} from "react-icons/fi";
 import { getReports, downloadReport } from "../services/reportService";
+import { useToast } from "../components/ui/ToastContext";
 
 function Reports() {
+    const { addToast } = useToast();
     const [reports, setReports] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    const [searchTerm, setSearchTerm] = useState("");
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 6;
-
+    const [searchQuery, setSearchQuery] = useState("");
     const [selectedReport, setSelectedReport] = useState(null);
 
-    const fetchReportsList = async () => {
-        setLoading(true);
-        try {
-            const data = await getReports();
-            setReports(Array.isArray(data) ? data : []);
-            setError(null);
-        } catch (err) {
-            setError(err.message || "Failed to load clinical PDF reports.");
-        } finally {
-            setLoading(false);
-        }
-    };
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 8;
 
     useEffect(() => {
-        fetchReportsList();
-    }, []);
+        getReports()
+            .then((data) => setReports(Array.isArray(data) ? data : []))
+            .catch((err) => addToast(err.message || "Failed to load reports.", "error"))
+            .finally(() => setLoading(false));
+    }, [addToast]);
 
-    // Filtered reports search
     const filteredReports = useMemo(() => {
         return reports.filter((rep) => {
-            const term = searchTerm.toLowerCase();
-            const patientName = (
-                rep.patient_name ||
-                rep.patient_details?.full_name ||
-                ""
-            ).toLowerCase();
-            const disease = (
-                rep.predicted_disease ||
-                rep.prediction_details?.predicted_disease ||
-                ""
-            ).toLowerCase();
-            const repId = String(rep.id || "");
-            return (
-                patientName.includes(term) ||
-                disease.includes(term) ||
-                repId.includes(term)
-            );
+            const q = searchQuery.toLowerCase();
+            const pName = (rep.patient_name || rep.patient_details?.full_name || "").toLowerCase();
+            const disease = (rep.predicted_disease || rep.prediction_details?.predicted_disease || "").toLowerCase();
+            return pName.includes(q) || disease.includes(q) || String(rep.id).includes(q);
         });
-    }, [reports, searchTerm]);
+    }, [reports, searchQuery]);
 
-    // Pagination
     const totalPages = Math.ceil(filteredReports.length / itemsPerPage) || 1;
     const paginatedReports = useMemo(() => {
-        const startIndex = (currentPage - 1) * itemsPerPage;
-        return filteredReports.slice(startIndex, startIndex + itemsPerPage);
+        const start = (currentPage - 1) * itemsPerPage;
+        return filteredReports.slice(start, start + itemsPerPage);
     }, [filteredReports, currentPage]);
 
-    const handleSearchChange = (e) => {
-        setSearchTerm(e.target.value);
-        setCurrentPage(1);
-    };
-
-    const handleDownload = (reportId, pdfFileUrl) => {
+    const handleDownload = (reportId, pdfUrl) => {
         if (reportId) {
             downloadReport(reportId);
-        } else if (pdfFileUrl) {
-            window.open(pdfFileUrl, "_blank");
+            addToast("Downloading PDF report...", "info");
+        } else if (pdfUrl) {
+            window.open(pdfUrl, "_blank");
         }
     };
 
     return (
-        <div className="container-fluid py-2">
-            <h1 className="h3 mb-4">Clinical PDF Reports</h1>
+        <div className="d-flex flex-column gap-4">
+            {/* Top Header */}
+            <div>
+                <h1 className="dashboard-title m-0">Clinical Reports</h1>
+                <span className="small-text">Official ReportLab PDF records generated for patients</span>
+            </div>
 
-            {error && (
-                <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
-                    {error}
-                    <button
-                        type="button"
-                        className="btn-close"
-                        onClick={() => setError(null)}
-                        aria-label="Close"
-                    ></button>
+            {/* Toolbar Search Bar */}
+            <div className="custom-card p-3 d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div className="small-text font-semibold">
+                    Showing {filteredReports.length} Available Reports
                 </div>
-            )}
+                <div className="navbar-search patient-search-box">
+                    <FiSearch className="navbar-search-icon" />
+                    <input
+                        type="text"
+                        placeholder="Search report ID, patient..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+            </div>
 
-            {/* Search Bar & Actions */}
-            <div className="card shadow-sm mb-4">
-                <div className="card-body">
-                    <div className="row g-3 align-items-center">
-                        <div className="col-md-6">
-                            <input
-                                type="text"
-                                className="form-control"
-                                placeholder="Search by Report ID, Patient Name, or Disease..."
-                                value={searchTerm}
-                                onChange={handleSearchChange}
-                            />
-                        </div>
-                        <div className="col-md-6 text-md-end">
-                            <span className="text-muted small me-2">
-                                Total Reports: <strong>{filteredReports.length}</strong>
-                            </span>
+            {/* Professional Table */}
+            <div className="custom-table-responsive">
+                <div className="table-responsive">
+                    <table className="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Report ID</th>
+                                <th>Patient Name</th>
+                                <th>Condition</th>
+                                <th>Attending Physician</th>
+                                <th>Generated Date</th>
+                                <th className="text-center">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="6" className="text-center py-4 text-muted">
+                                        Loading reports directory...
+                                    </td>
+                                </tr>
+                            ) : paginatedReports.length > 0 ? (
+                                paginatedReports.map((rep) => {
+                                    const pName = rep.patient_name || rep.patient_details?.full_name || `Patient #${rep.patient}`;
+                                    const disease = rep.predicted_disease || rep.prediction_details?.predicted_disease || "N/A";
+                                    return (
+                                        <tr key={rep.id}>
+                                            <td className="fw-mono font-bold text-primary">#REP-{rep.id}</td>
+                                            <td className="fw-bold">{pName}</td>
+                                            <td>
+                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-2 px-2 py-1">
+                                                    {disease}
+                                                </span>
+                                            </td>
+                                            <td className="text-muted">Dr. Sarah Jenkins, MD</td>
+                                            <td className="text-muted small">
+                                                {new Date(rep.generated_at).toLocaleString()}
+                                            </td>
+                                            <td className="text-center">
+                                                <button
+                                                    onClick={() => setSelectedReport(rep)}
+                                                    className="table-action-btn"
+                                                    title="View Report Preview"
+                                                >
+                                                    <FiEye />
+                                                </button>
+                                                <button
+                                                    onClick={() => handleDownload(rep.id, rep.pdf_file)}
+                                                    className="btn btn-sm btn-primary rounded-2 px-3 ms-2 font-semibold"
+                                                >
+                                                    <FiDownload /> Download PDF
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            ) : (
+                                <tr>
+                                    <td colSpan="6" className="text-center py-4 text-muted">
+                                        No reports found.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="p-3 border-top d-flex align-items-center justify-content-between text-muted small">
+                        <span>Page {currentPage} of {totalPages}</span>
+                        <div className="d-flex gap-2">
                             <button
-                                className="btn btn-outline-primary btn-sm me-2"
-                                onClick={fetchReportsList}
+                                disabled={currentPage === 1}
+                                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                                className="btn btn-sm btn-outline-secondary rounded-2"
                             >
-                                Refresh
+                                Previous
+                            </button>
+                            <button
+                                disabled={currentPage === totalPages}
+                                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                                className="btn btn-sm btn-outline-secondary rounded-2"
+                            >
+                                Next
                             </button>
                         </div>
                     </div>
-                </div>
+                )}
             </div>
 
-            {/* Reports Table */}
-            <div className="card shadow-sm mb-4">
-                <div className="card-header bg-primary text-white">
-                    <h5 className="card-title mb-0">Generated Diagnostic PDF Reports</h5>
-                </div>
-                <div className="card-body">
-                    {loading ? (
-                        <div className="d-flex justify-content-center align-items-center py-5">
-                            <div className="spinner-border text-primary" role="status">
-                                <span className="visually-hidden">Loading reports...</span>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="table-responsive">
-                            <table className="table table-striped table-hover table-bordered align-middle">
-                                <thead className="table-dark">
-                                    <tr>
-                                        <th scope="col">Report ID</th>
-                                        <th scope="col">Patient Name</th>
-                                        <th scope="col">Predicted Disease</th>
-                                        <th scope="col">Confidence</th>
-                                        <th scope="col">Generation Date</th>
-                                        <th scope="col" className="text-center">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {paginatedReports.length > 0 ? (
-                                        paginatedReports.map((rep) => {
-                                            const pName =
-                                                rep.patient_name ||
-                                                rep.patient_details?.full_name ||
-                                                `Patient #${rep.patient}`;
-                                            const disease =
-                                                rep.predicted_disease ||
-                                                rep.prediction_details?.predicted_disease ||
-                                                "N/A";
-                                            const conf =
-                                                rep.confidence ??
-                                                rep.prediction_details?.confidence;
-                                            const formattedConf =
-                                                conf !== undefined && conf !== null
-                                                    ? `${(conf > 1 ? conf : conf * 100).toFixed(1)}%`
-                                                    : "N/A";
-
-                                            return (
-                                                <tr key={rep.id}>
-                                                    <td className="fw-bold">REP-{rep.id}</td>
-                                                    <td className="fw-semibold">{pName}</td>
-                                                    <td>
-                                                        <span className="badge bg-info text-dark fs-6">
-                                                            {disease}
-                                                        </span>
-                                                    </td>
-                                                    <td className="fw-bold text-success">{formattedConf}</td>
-                                                    <td>
-                                                        {rep.generated_at
-                                                            ? new Date(rep.generated_at).toLocaleString()
-                                                            : "N/A"}
-                                                    </td>
-                                                    <td className="text-center">
-                                                        <button
-                                                            className="btn btn-sm btn-outline-primary me-2"
-                                                            onClick={() => setSelectedReport(rep)}
-                                                        >
-                                                            View
-                                                        </button>
-                                                        <button
-                                                            className="btn btn-sm btn-success"
-                                                            onClick={() => handleDownload(rep.id, rep.pdf_file)}
-                                                        >
-                                                            Download PDF
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    ) : (
-                                        <tr>
-                                            <td colSpan="6" className="text-center py-4 text-muted">
-                                                No PDF reports found matching your query.
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-
-                    {/* Pagination */}
-                    {totalPages > 1 && (
-                        <div className="d-flex justify-content-between align-items-center mt-3">
-                            <span className="text-muted small">
-                                Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong>
-                            </span>
-                            <ul className="pagination mb-0">
-                                <li className={`page-item ${currentPage === 1 ? "disabled" : ""}`}>
-                                    <button
-                                        className="page-link"
-                                        onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                                    >
-                                        Previous
-                                    </button>
-                                </li>
-                                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                                    <li
-                                        key={pageNum}
-                                        className={`page-item ${currentPage === pageNum ? "active" : ""}`}
-                                    >
-                                        <button
-                                            className="page-link"
-                                            onClick={() => setCurrentPage(pageNum)}
-                                        >
-                                            {pageNum}
-                                        </button>
-                                    </li>
-                                ))}
-                                <li className={`page-item ${currentPage === totalPages ? "disabled" : ""}`}>
-                                    <button
-                                        className="page-link"
-                                        onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                                    >
-                                        Next
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Report Detail Viewer Modal */}
+            {/* Modal Preview */}
             {selectedReport && (
-                <div className="modal fade show d-block" style={{ backgroundColor: "rgba(0,0,0,0.6)" }} tabIndex="-1">
+                <div className="modal show d-block" tabIndex="-1" style={{ backgroundColor: "rgba(15,23,42,0.6)" }}>
                     <div className="modal-dialog modal-lg modal-dialog-centered">
-                        <div className="modal-content">
-                            <div className="modal-header bg-primary text-white">
-                                <h5 className="modal-title">
-                                    Clinical Diagnostic Report #REP-{selectedReport.id}
-                                </h5>
-                                <button
-                                    type="button"
-                                    className="btn-close btn-close-white"
-                                    onClick={() => setSelectedReport(null)}
-                                ></button>
+                        <div className="modal-content rounded-4 border-0 p-3 shadow-lg">
+                            <div className="modal-header border-bottom pb-3">
+                                <h5 className="modal-title fw-bold text-primary">Report Preview #REP-{selectedReport.id}</h5>
+                                <button type="button" className="btn-close" onClick={() => setSelectedReport(null)}></button>
                             </div>
-                            <div className="modal-body">
-                                <div className="row g-3 mb-3">
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-light">
-                                            <span className="text-muted d-block small">Patient Name</span>
-                                            <strong className="fs-5">
-                                                {selectedReport.patient_name || selectedReport.patient_details?.full_name}
-                                            </strong>
-                                        </div>
+                            <div className="modal-body py-4">
+                                <div className="p-3 bg-light rounded-3 border mb-3">
+                                    <div className="fw-bold text-dark mb-1">
+                                        Patient: {selectedReport.patient_name || selectedReport.patient_details?.full_name}
                                     </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-light">
-                                            <span className="text-muted d-block small">Generated Date</span>
-                                            <strong>{new Date(selectedReport.generated_at).toLocaleString()}</strong>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-primary text-white">
-                                            <span className="d-block small">AI Diagnosis</span>
-                                            <strong className="fs-5">
-                                                {selectedReport.predicted_disease || selectedReport.prediction_details?.predicted_disease}
-                                            </strong>
-                                        </div>
-                                    </div>
-                                    <div className="col-md-6">
-                                        <div className="p-3 border rounded bg-success text-white">
-                                            <span className="d-block small">Confidence Score</span>
-                                            <strong className="fs-5">
-                                                {selectedReport.confidence !== undefined
-                                                    ? `${(selectedReport.confidence > 1 ? selectedReport.confidence : selectedReport.confidence * 100).toFixed(1)}%`
-                                                    : "N/A"}
-                                            </strong>
-                                        </div>
-                                    </div>
+                                    <div className="small text-muted">Attending Physician: Dr. Sarah Jenkins, MD</div>
                                 </div>
 
-                                {/* Image Previews */}
-                                <div className="row g-3 text-center">
-                                    {selectedReport.prediction_details?.uploaded_image && (
-                                        <div className="col-md-6">
-                                            <div className="border rounded p-2 bg-dark text-white">
-                                                <span className="small d-block mb-2">Original Dental X-Ray</span>
-                                                <img
-                                                    src={selectedReport.prediction_details.uploaded_image}
-                                                    alt="Original Dental X-Ray"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "220px", objectFit: "contain" }}
-                                                />
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {selectedReport.prediction_details?.heatmap_image && (
-                                        <div className="col-md-6">
-                                            <div className="border rounded p-2 bg-dark text-white">
-                                                <span className="small d-block mb-2">Grad-CAM Heatmap</span>
-                                                <img
-                                                    src={selectedReport.prediction_details.heatmap_image}
-                                                    alt="Grad-CAM Heatmap"
-                                                    className="img-fluid rounded"
-                                                    style={{ maxHeight: "220px", objectFit: "contain" }}
-                                                />
-                                            </div>
-                                        </div>
-                                    )}
+                                <div className="p-3 bg-primary-subtle text-primary border border-primary-subtle rounded-3 mb-3">
+                                    <div className="small text-uppercase fw-bold">Diagnosed Condition</div>
+                                    <div className="fs-4 fw-bold">{selectedReport.predicted_disease || selectedReport.prediction_details?.predicted_disease}</div>
                                 </div>
                             </div>
-                            <div className="modal-footer justify-content-between">
-                                <button
-                                    type="button"
-                                    className="btn btn-secondary"
-                                    onClick={() => setSelectedReport(null)}
-                                >
-                                    Close
+                            <div className="modal-footer border-top pt-3 d-flex justify-content-between">
+                                <button type="button" className="btn btn-light rounded-2" onClick={() => setSelectedReport(null)}>
+                                    Close Preview
                                 </button>
-                                <button
-                                    type="button"
-                                    className="btn btn-success"
-                                    onClick={() => handleDownload(selectedReport.id, selectedReport.pdf_file)}
-                                >
-                                    Download PDF Report
-                                </button>
+                                <div className="d-flex gap-2">
+                                    <button type="button" className="btn btn-secondary rounded-2" onClick={() => window.print()}>
+                                        <FiPrinter /> Print
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary rounded-2"
+                                        onClick={() => handleDownload(selectedReport.id, selectedReport.pdf_file)}
+                                    >
+                                        <FiDownload /> Download PDF
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
