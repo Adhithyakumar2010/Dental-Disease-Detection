@@ -1,52 +1,42 @@
 import { useState, useEffect } from "react";
-import { getDashboardStats } from "../services/dashboardService";
-import { getPatients } from "../services/patientService";
-import { getPredictions } from "../services/predictionService";
-import { getReports } from "../services/reportService";
+import { getAnalyticsData } from "../services/dashboardService";
+import {
+    DiseaseDistributionChart,
+    PredictionHistoryChart,
+} from "../components/AnalyticsCharts";
 
 function Dashboard() {
-    const [stats, setStats] = useState({
-        total_patients: 0,
-        total_predictions: 0,
-        total_reports: 0,
-    });
+    const [analytics, setAnalytics] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const fetchStats = async () => {
+    const fetchDashboardData = async () => {
         setLoading(true);
         setError(null);
         try {
-            const [dashData, patientsData, predictionsData, reportsData] = await Promise.all([
-                getDashboardStats().catch(() => null),
-                getPatients().catch(() => []),
-                getPredictions().catch(() => []),
-                getReports().catch(() => []),
-            ]);
-
-            const patientsCount = Array.isArray(patientsData) ? patientsData.length : 0;
-            const predictionsCount = Array.isArray(predictionsData) ? predictionsData.length : 0;
-            const reportsCount = Array.isArray(reportsData) ? reportsData.length : 0;
-
-            setStats({
-                total_patients: patientsCount || dashData?.total_patients || 0,
-                total_predictions: predictionsCount || dashData?.total_predictions || 0,
-                total_reports: reportsCount || dashData?.total_reports || 0,
-            });
+            const data = await getAnalyticsData();
+            setAnalytics(data);
         } catch (err) {
-            setError(err.message || "Failed to load dashboard statistics.");
+            setError(err.message || "Failed to load dashboard metrics.");
         } finally {
             setLoading(false);
         }
     };
 
     useEffect(() => {
-        fetchStats();
+        fetchDashboardData();
     }, []);
+
+    const summary = analytics?.summary || {
+        patients: 0,
+        predictions: 0,
+        reports: 0,
+        diseases: 6,
+    };
 
     return (
         <div className="container-fluid py-2">
-            <h1 className="h3 mb-4">Dashboard</h1>
+            <h1 className="h3 mb-4">Dashboard Overview</h1>
 
             {error && (
                 <div className="alert alert-danger alert-dismissible fade show mb-4" role="alert">
@@ -63,48 +53,88 @@ function Dashboard() {
             {loading ? (
                 <div className="d-flex justify-content-center align-items-center py-5">
                     <div className="spinner-border text-primary" role="status">
-                        <span className="visually-hidden">Loading...</span>
+                        <span className="visually-hidden">Loading dashboard...</span>
                     </div>
                 </div>
             ) : (
-                <div className="row g-4">
-                    <div className="col-md-4">
-                        <div className="card border-0 shadow-sm bg-primary text-white h-100">
-                            <div className="card-body py-4">
-                                <h5 className="card-title text-white-50 fs-6 text-uppercase fw-semibold mb-2">
-                                    Total Patients
-                                </h5>
-                                <p className="card-text display-5 fw-bold mb-0">
-                                    {stats.total_patients}
-                                </p>
+                <>
+                    {/* Summary Cards */}
+                    <div className="row g-4 mb-4">
+                        <div className="col-md-3">
+                            <div className="card border-0 shadow-sm bg-primary text-white h-100">
+                                <div className="card-body py-4">
+                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
+                                        Total Patients
+                                    </h6>
+                                    <p className="card-text display-5 fw-bold mb-0">
+                                        {summary.patients}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-md-3">
+                            <div className="card border-0 shadow-sm bg-success text-white h-100">
+                                <div className="card-body py-4">
+                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
+                                        Total Predictions
+                                    </h6>
+                                    <p className="card-text display-5 fw-bold mb-0">
+                                        {summary.predictions}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-md-3">
+                            <div className="card border-0 shadow-sm bg-info text-white h-100">
+                                <div className="card-body py-4">
+                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
+                                        Total Reports
+                                    </h6>
+                                    <p className="card-text display-5 fw-bold mb-0">
+                                        {summary.reports}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div className="col-md-3">
+                            <div className="card border-0 shadow-sm text-white h-100" style={{ backgroundColor: "#6F42C1" }}>
+                                <div className="card-body py-4">
+                                    <h6 className="card-title text-white-50 text-uppercase fw-semibold mb-2">
+                                        Diseases Detected
+                                    </h6>
+                                    <p className="card-text display-5 fw-bold mb-0">
+                                        {summary.diseases}
+                                    </p>
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div className="col-md-4">
-                        <div className="card border-0 shadow-sm bg-success text-white h-100">
-                            <div className="card-body py-4">
-                                <h5 className="card-title text-white-50 fs-6 text-uppercase fw-semibold mb-2">
-                                    Total Predictions
-                                </h5>
-                                <p className="card-text display-5 fw-bold mb-0">
-                                    {stats.total_predictions}
-                                </p>
+
+                    {/* Quick Charts */}
+                    <div className="row g-4">
+                        <div className="col-lg-5">
+                            <div className="card shadow-sm h-100">
+                                <div className="card-header bg-white fw-bold">
+                                    Disease Distribution
+                                </div>
+                                <div className="card-body">
+                                    <DiseaseDistributionChart data={analytics?.disease_distribution || []} />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="col-lg-7">
+                            <div className="card shadow-sm h-100">
+                                <div className="card-header bg-white fw-bold">
+                                    AI Prediction History
+                                </div>
+                                <div className="card-body">
+                                    <PredictionHistoryChart data={analytics?.prediction_history || []} />
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <div className="col-md-4">
-                        <div className="card border-0 shadow-sm bg-info text-white h-100">
-                            <div className="card-body py-4">
-                                <h5 className="card-title text-white-50 fs-6 text-uppercase fw-semibold mb-2">
-                                    Total Reports
-                                </h5>
-                                <p className="card-text display-5 fw-bold mb-0">
-                                    {stats.total_reports}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                </>
             )}
         </div>
     );
