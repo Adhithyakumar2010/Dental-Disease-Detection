@@ -5,7 +5,6 @@ import {
     FiPrinter,
     FiEye,
     FiFilter,
-    FiX,
     FiClock,
 } from "react-icons/fi";
 import { getPredictions } from "../services/predictionService";

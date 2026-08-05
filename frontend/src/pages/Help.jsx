@@ -1,4 +1,4 @@
-import { FiHelpCircle, FiBookOpen, FiCpu } from "react-icons/fi";
+import { FiBookOpen, FiCpu } from "react-icons/fi";
 
 function Help() {
     return (

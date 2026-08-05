@@ -1,3 +1,3 @@
-import PatientTable from "./tables/PatientTable";
+import PatientTable from "./Tables/PatientTable";
 
 export default PatientTable;

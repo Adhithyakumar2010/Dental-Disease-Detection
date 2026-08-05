@@ -19,3 +19,7 @@ export const updatePatient = async (id, patientData) => {
 export const deletePatient = async (id) => {
     return api.delete(`/patients/${id}/`);
 };
+
+export const assignDoctorToPatient = async (patientId, doctorId) => {
+    return api.post(`/patients/${patientId}/assign_doctor/`, { doctor_id: doctorId });
+};

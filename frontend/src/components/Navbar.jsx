@@ -1,3 +1,3 @@
-import Navbar from "./layout/Navbar";
+import Navbar from "./Layout/Navbar";
 
 export default Navbar;

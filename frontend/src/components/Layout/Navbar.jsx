@@ -1,15 +1,33 @@
 import { useState } from "react";
-import { FiSearch, FiBell, FiMoon, FiSun, FiChevronDown, FiUser, FiLogOut, FiMenu } from "react-icons/fi";
+import { useNavigate, Link } from "react-router-dom";
+import { FiSearch, FiBell, FiMoon, FiSun, FiChevronDown, FiUser, FiLogOut, FiMenu, FiLogIn } from "react-icons/fi";
 import { useToast } from "../ui/ToastContext";
+import { useDoctor } from "../ui/DoctorContext";
 
 function Navbar({ collapsed, onToggleSidebar }) {
     const { addToast } = useToast();
+    const { currentDoctor, isAuthenticated, logout } = useDoctor();
+    const navigate = useNavigate();
+
     const [profileOpen, setProfileOpen] = useState(false);
     const [darkMode, setDarkMode] = useState(false);
 
     const toggleTheme = () => {
         setDarkMode((prev) => !prev);
         addToast(`Switched to ${!darkMode ? "Dark" : "Light"} Mode visual preview.`, "info");
+    };
+
+    const getInitials = (name) => {
+        if (!name) return "DR";
+        const parts = name.replace(/^Dr\.\s*/i, "").split(" ");
+        if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+        return name.slice(0, 2).toUpperCase();
+    };
+
+    const handleLogout = async () => {
+        setProfileOpen(false);
+        await logout();
+        navigate("/");
     };
 
     return (
@@ -36,8 +54,19 @@ function Navbar({ collapsed, onToggleSidebar }) {
                 </div>
             </div>
 
-            {/* Right: GPU Status Badge, Notification Icon, Theme Toggle, Doctor Profile */}
+            {/* Right: Actions & Conditional Doctor Profile */}
             <div className="navbar-right">
+                {/* Render Doctor Login button ONLY when unauthenticated */}
+                {(!isAuthenticated || !currentDoctor) && (
+                    <Link
+                        to="/doctor/login"
+                        className="btn btn-sm btn-primary rounded-3 px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 shadow-sm"
+                        title="Sign into Individual Doctor Portal"
+                    >
+                        <FiLogIn /> Doctor Login
+                    </Link>
+                )}
+
                 {/* GPU Status Badge */}
                 <div className="gpu-badge" title="AI Acceleration Status">
                     <span className="gpu-pulse-dot"></span>
@@ -63,50 +92,61 @@ function Navbar({ collapsed, onToggleSidebar }) {
                     <span className="nav-badge-dot" />
                 </button>
 
-                {/* Doctor Profile Dropdown */}
-                <div className="position-relative">
-                    <button
-                        onClick={() => setProfileOpen((prev) => !prev)}
-                        className="profile-dropdown-btn"
-                    >
-                        <div className="doctor-avatar">SJ</div>
-                        <div className="doctor-info d-none d-md-block">
-                            <div className="doctor-name">Dr. Sarah Jenkins</div>
-                            <div className="doctor-role">Chief Radiologist</div>
-                        </div>
-                        <FiChevronDown className="text-muted ms-1" />
-                    </button>
-
-                    {profileOpen && (
-                        <div
-                            className="position-absolute end-0 mt-2 bg-white rounded-3 shadow-lg border p-2 z-3"
-                            style={{ width: "220px" }}
+                {/* Render Doctor Profile Dropdown ONLY when Authenticated */}
+                {isAuthenticated && currentDoctor && (
+                    <div className="position-relative">
+                        <button
+                            onClick={() => setProfileOpen((prev) => !prev)}
+                            className="profile-dropdown-btn"
                         >
-                            <div className="px-3 py-2 border-bottom mb-1">
-                                <div className="fw-bold text-dark small">Dr. Sarah Jenkins, MD</div>
-                                <div className="text-muted" style={{ fontSize: "11px" }}>sarah.jenkins@clinic.org</div>
+                            <div className="doctor-avatar">
+                                {getInitials(currentDoctor.full_name)}
                             </div>
-                            <button
-                                onClick={() => {
-                                    setProfileOpen(false);
-                                    addToast("Opened Profile Settings.", "info");
-                                }}
-                                className="w-100 text-start px-3 py-2 btn btn-sm btn-light text-dark fw-semibold mb-1 d-flex align-items-center gap-2"
+                            <div className="doctor-info d-none d-md-block">
+                                <div className="doctor-name">{currentDoctor.full_name}</div>
+                                <div className="doctor-role">{currentDoctor.role}</div>
+                            </div>
+                            <FiChevronDown className="text-muted ms-1" />
+                        </button>
+
+                        {profileOpen && (
+                            <div
+                                className="position-absolute end-0 mt-2 bg-white rounded-3 shadow-lg border p-2 z-3"
+                                style={{ width: "230px" }}
                             >
-                                <FiUser /> Profile Settings
-                            </button>
-                            <button
-                                onClick={() => {
-                                    setProfileOpen(false);
-                                    addToast("Logged out of session.", "info");
-                                }}
-                                className="w-100 text-start px-3 py-2 btn btn-sm btn-light text-danger fw-semibold d-flex align-items-center gap-2"
-                            >
-                                <FiLogOut /> Logout
-                            </button>
-                        </div>
-                    )}
-                </div>
+                                <div className="px-3 py-2 border-bottom mb-1">
+                                    <div className="fw-bold text-dark small">{currentDoctor.full_name}</div>
+                                    <div className="text-muted" style={{ fontSize: "11px" }}>{currentDoctor.email}</div>
+                                    <div className="text-primary fw-semibold" style={{ fontSize: "10px" }}>ID: #{currentDoctor.doctor_id}</div>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        setProfileOpen(false);
+                                        navigate("/doctor/dashboard");
+                                    }}
+                                    className="w-100 text-start px-3 py-2 btn btn-sm btn-light text-primary fw-semibold mb-1 d-flex align-items-center gap-2"
+                                >
+                                    <FiUser /> Doctor Portal Dashboard
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        setProfileOpen(false);
+                                        navigate("/doctor/settings");
+                                    }}
+                                    className="w-100 text-start px-3 py-2 btn btn-sm btn-light text-dark fw-semibold mb-1 d-flex align-items-center gap-2"
+                                >
+                                    <FiUser /> Profile Settings
+                                </button>
+                                <button
+                                    onClick={handleLogout}
+                                    className="w-100 text-start px-3 py-2 btn btn-sm btn-light text-danger fw-semibold d-flex align-items-center gap-2"
+                                >
+                                    <FiLogOut /> Logout
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </header>
     );

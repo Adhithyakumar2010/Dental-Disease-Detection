@@ -1,13 +1,17 @@
 import { useState, useEffect } from "react";
+import { useDoctor } from "./ui/DoctorContext";
 
 function PatientForm({ isOpen, patient, onSave, onCancel }) {
+    const { doctorsList } = useDoctor();
+
     const [formData, setFormData] = useState({
         id: "",
         name: "",
         age: "",
         gender: "Male",
         phone: "",
-        address: ""
+        address: "",
+        attending_doctor: "",
     });
     const [validated, setValidated] = useState(false);
 
@@ -15,11 +19,12 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
         if (patient) {
             setFormData({
                 id: patient.id || "",
-                name: patient.name || "",
+                name: patient.name || patient.full_name || "",
                 age: patient.age || "",
                 gender: patient.gender || "Male",
-                phone: patient.phone || "",
-                address: patient.address || ""
+                phone: patient.phone || patient.phone_number || "",
+                address: patient.address || "",
+                attending_doctor: patient.attending_doctor || patient.attending_doctor_details?.id || "",
             });
         } else {
             setFormData({
@@ -28,11 +33,12 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
                 age: "",
                 gender: "Male",
                 phone: "",
-                address: ""
+                address: "",
+                attending_doctor: doctorsList[0]?.id || "",
             });
         }
         setValidated(false);
-    }, [patient, isOpen]);
+    }, [patient, isOpen, doctorsList]);
 
     if (!isOpen) return null;
 
@@ -48,7 +54,8 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
             age: "",
             gender: "Male",
             phone: "",
-            address: ""
+            address: "",
+            attending_doctor: "",
         });
         setValidated(false);
     };
@@ -64,7 +71,8 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
 
         onSave({
             ...formData,
-            age: Number(formData.age)
+            age: Number(formData.age),
+            attending_doctor: formData.attending_doctor ? Number(formData.attending_doctor) : null,
         });
         setValidated(false);
     };
@@ -76,7 +84,7 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
                     <div className="modal-content">
                         <div className="modal-header bg-primary text-white">
                             <h5 className="modal-title">
-                                {patient ? "Edit Patient" : "Add New Patient"}
+                                {patient ? "Edit Patient Record" : "Add New Patient Record"}
                             </h5>
                             <button
                                 type="button"
@@ -142,6 +150,22 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
                                         </select>
                                     </div>
                                     <div className="col-md-6">
+                                        <label className="form-label fw-semibold">Attending Doctor</label>
+                                        <select
+                                            className="form-select"
+                                            name="attending_doctor"
+                                            value={formData.attending_doctor}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="">-- No Doctor Assigned --</option>
+                                            {doctorsList.map((doc) => (
+                                                <option key={doc.id} value={doc.id}>
+                                                    {doc.full_name} ({doc.specialty})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="col-md-6">
                                         <label className="form-label fw-semibold">Phone Number</label>
                                         <input
                                             type="tel"
@@ -153,7 +177,7 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
                                         />
                                         <div className="invalid-feedback">Please enter phone number.</div>
                                     </div>
-                                    <div className="col-md-6">
+                                    <div className="col-12">
                                         <label className="form-label fw-semibold">Address</label>
                                         <textarea
                                             className="form-control"
@@ -175,7 +199,7 @@ function PatientForm({ isOpen, patient, onSave, onCancel }) {
                                     Cancel
                                 </button>
                                 <button type="submit" className="btn btn-primary">
-                                    Save
+                                    Save Patient Record
                                 </button>
                             </div>
                         </form>

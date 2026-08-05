@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { FiBarChart2, FiRefreshCw } from "react-icons/fi";
+import { FiRefreshCw } from "react-icons/fi";
 import { getAnalyticsData } from "../services/dashboardService";
 import DiseasePieChart from "../components/charts/PieChart";
 import PredictionLineChart from "../components/charts/LineChart";

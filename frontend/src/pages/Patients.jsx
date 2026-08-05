@@ -1,15 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
 import {
-    FiUsers,
     FiPlus,
     FiSearch,
     FiPhone,
-    FiMapPin,
     FiEdit2,
     FiTrash2,
     FiCpu,
     FiEye,
     FiFilter,
+    FiUserCheck,
 } from "react-icons/fi";
 import { useNavigate } from "react-router-dom";
 import {
@@ -102,6 +101,7 @@ function Patients() {
                 gender: formData.gender,
                 phone_number: formData.phone || formData.phone_number,
                 address: formData.address,
+                attending_doctor: formData.attending_doctor || null,
             };
 
             if (editingPatient && editingPatient.id) {
@@ -201,8 +201,8 @@ function Patients() {
                                 <th>Patient ID</th>
                                 <th>Patient Name</th>
                                 <th>Age / Gender</th>
+                                <th>Attending Doctor</th>
                                 <th>Contact Phone</th>
-                                <th>Address</th>
                                 <th className="text-center">Actions</th>
                             </tr>
                         </thead>
@@ -229,20 +229,24 @@ function Patients() {
                                         </td>
                                         <td>{patient.age} yrs / {patient.gender}</td>
                                         <td>
-                                            <div className="d-flex align-items-center gap-2 text-muted">
-                                                <FiPhone /> {patient.phone || "N/A"}
-                                            </div>
+                                            {patient.attending_doctor_details ? (
+                                                <span className="badge bg-primary-subtle text-primary border border-primary-subtle rounded-2 px-2 py-1">
+                                                    <FiUserCheck className="me-1" /> {patient.attending_doctor_details.full_name}
+                                                </span>
+                                            ) : (
+                                                <span className="text-muted small">No attending doctor</span>
+                                            )}
                                         </td>
                                         <td>
                                             <div className="d-flex align-items-center gap-2 text-muted">
-                                                <FiMapPin /> {patient.address || "N/A"}
+                                                <FiPhone /> {patient.phone || "N/A"}
                                             </div>
                                         </td>
                                         <td className="text-center">
                                             <button
                                                 onClick={() => setViewingPatient(patient)}
                                                 className="table-action-btn"
-                                                title="View Profile"
+                                                title="View Clinical Record"
                                             >
                                                 <FiEye />
                                             </button>
@@ -316,6 +320,7 @@ function Patients() {
                 isOpen={!!viewingPatient}
                 patient={viewingPatient}
                 onClose={() => setViewingPatient(null)}
+                onRefreshPatient={fetchPatientsList}
             />
 
             <DeleteConfirmationModal

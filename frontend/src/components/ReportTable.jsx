@@ -1,3 +1,3 @@
-import ReportTable from "./tables/ReportTable";
+import ReportTable from "./Tables/ReportTable";
 
 export default ReportTable;

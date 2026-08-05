@@ -1,3 +1,3 @@
-import Sidebar from "./layout/Sidebar";
+import Sidebar from "./Layout/Sidebar";
 
 export default Sidebar;

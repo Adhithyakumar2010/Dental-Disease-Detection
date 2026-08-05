@@ -1,17 +1,66 @@
 # Python
-backend/venv/
-backend/db.sqlite3
-backend/media/*
-!backend/media/uploads/.gitkeep
-!backend/media/heatmaps/.gitkeep
-!backend/media/reports/.gitkeep
+__pycache__/
+*.py[cod]
+*.pyo
 
-# Python cache
-**/__pycache__/
-*.pyc
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
 
-# React
+# Django
+*.log
+db.sqlite3
+media/
+staticfiles/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Django local files
+local_settings.py
+
+# Node
+node_modules/
 frontend/node_modules/
 
-# Environment
-.env
+# React build
+frontend/build/
+frontend/dist/
+
+# Vite
+frontend/.vite/
+
+# Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+
+# Model/checkpoint files
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Uploaded/generated files
+media/
+uploads/
+
+# Temporary files
+*.tmp
+*.temp

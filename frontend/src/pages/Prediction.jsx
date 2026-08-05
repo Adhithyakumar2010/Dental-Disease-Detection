@@ -8,7 +8,6 @@ import {
     FiUser,
     FiZap,
     FiInfo,
-    FiAlertTriangle,
     FiFileText,
 } from "react-icons/fi";
 import { getPatients } from "../services/patientService";
